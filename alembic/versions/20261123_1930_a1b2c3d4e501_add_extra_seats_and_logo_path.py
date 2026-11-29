@@ -22,26 +22,31 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # إضافة عمود extra_seats: عدد صحيح، افتراضي 0، لا يقبل NULL
-    with op.batch_alter_table('law_offices', schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column(
-                'extra_seats',
-                sa.Integer(),
-                nullable=False,
-                server_default=sa.text('0'),
-                comment='مقعد إضافي: 0 = لا يوجد، 1 = تم شراء مقعد إضافي (الحد الأقصى 1)'
-            )
-        )
-        batch_op.add_column(
-            sa.Column(
-                'logo_path',
-                sa.Text(),
-                nullable=True,
-                comment='مسار ملف شعار المكتب المرفوع على الخادم'
-            )
-        )
+    bind = op.get_bind()
+    existing_columns = {column["name"] for column in sa.inspect(bind).get_columns("law_offices")}
 
+    if "extra_seats" not in existing_columns:
+        with op.batch_alter_table("law_offices", schema=None) as batch_op:
+            batch_op.add_column(
+                sa.Column(
+                    "extra_seats",
+                    sa.Integer(),
+                    nullable=False,
+                    server_default=sa.text("0"),
+                    comment="Extra seat count",
+                )
+            )
+
+    if "logo_path" not in existing_columns:
+        with op.batch_alter_table("law_offices", schema=None) as batch_op:
+            batch_op.add_column(
+                sa.Column(
+                    "logo_path",
+                    sa.Text(),
+                    nullable=True,
+                    comment="Office logo path",
+                )
+            )
 
 def downgrade() -> None:
     with op.batch_alter_table('law_offices', schema=None) as batch_op:
