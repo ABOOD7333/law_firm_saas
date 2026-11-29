@@ -126,9 +126,12 @@ class LawAuditLog(Base):
 
 class LawCases(Base):
     __tablename__ = 'law_cases'
+    __table_args__ = (
+        Index('uq_law_cases_office_case_number', 'office_id', 'case_number', unique=True),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     office_id: Mapped[int] = mapped_column(ForeignKey('law_offices.id'), index=True)
-    case_number: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
+    case_number: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[Optional[str]] = mapped_column(Text)
     description: Mapped[Optional[str]] = mapped_column(Text)

@@ -1854,10 +1854,10 @@ async def add_case(
 
     office_id = user.office_id if user.office_id else office.id
 
-    # ضمان توليد الرقم التسلسلي بالسنة الهجرية بدقة وعدم تكراره بالمكتب
-    final_case_number = case_number.strip() if case_number and case_number.strip() else ""
-    if not final_case_number or final_case_number == "CAS-2026-001":
-        final_case_number = generate_next_hijri_case_number(db, office_id)
+    # Serialize number allocation per office and allocate on submission so a
+    # stale form or concurrent request cannot reuse a number.
+    db.query(LawOffices.id).filter(LawOffices.id == office_id).with_for_update().first()
+    final_case_number = generate_next_hijri_case_number(db, office_id)
 
     new_case = LawCases(
         title=title,
