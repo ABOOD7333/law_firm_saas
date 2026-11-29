@@ -49,6 +49,8 @@ async def parties_page(
     role: str = None,
     capacity: str = None,
     party_type: str = None,
+    return_to: str = None,
+    party_added: int = None,
     db: Session = Depends(get_db),
     user: AccessProfiles = Depends(get_current_user)
 ):
@@ -111,7 +113,9 @@ async def parties_page(
                     "capacity": capacity or "",
                     "party_type": party_type or ""
                 },
-                "active_page": "parties"
+                "active_page": "parties",
+                "return_to": "incoming_case" if return_to == "incoming_case" else "",
+                "party_added_id": party_added if return_to == "incoming_case" else None,
             }
         )
     except Exception as exc:
@@ -205,6 +209,12 @@ async def add_party(
     db.commit()
 
     log_party_audit(db, office_id, user, "إضافة طرف قضائي", party, "")
+
+    if redirect_to == "incoming_case":
+        return RedirectResponse(
+            url=f"/parties?return_to=incoming_case&party_added={party.id}",
+            status_code=303,
+        )
 
     return RedirectResponse(url="/parties?msg=added", status_code=303)
 

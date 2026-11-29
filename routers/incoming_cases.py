@@ -33,6 +33,7 @@ from database.models import (
     LawDocuments,
     LawAuditLog,
     LawIncomingCases,
+    LawParties,
 )
 from dependencies import get_current_user, templates, check_user_permission
 from core.security import validate_file_signature
@@ -416,6 +417,98 @@ async def incoming_cases_section_view(
             "all_sections": SECTION_CONFIG,
         },
     )
+
+
+@router.get("/api/parties/search")
+async def search_opponent_parties(
+    q: str = Query(..., min_length=2, max_length=100),
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not user.office_id:
+        raise HTTPException(status_code=401, detail="غير مصرح")
+    if not check_user_permission(user, "incoming_cases", "view"):
+        raise HTTPException(status_code=403, detail="غير مصرح لك بعرض الأطراف")
+
+    term = f"%{q.strip()}%"
+    opponent_roles = ["خصم", "الطرف المقابل", "opponent"]
+    opponent_capacities = ["مدعى عليه", "مستأنف ضده", "مطعون ضده", "متهم"]
+    parties = (
+        db.query(LawParties)
+        .filter(
+            LawParties.office_id == user.office_id,
+            LawParties.is_deleted == 0,
+            or_(
+                LawParties.role_key.in_(opponent_roles),
+                LawParties.legal_capacity.in_(opponent_capacities),
+            ),
+            or_(
+                LawParties.name.ilike(term),
+                LawParties.id_number.ilike(term),
+                LawParties.cr_number.ilike(term),
+            ),
+        )
+        .order_by(LawParties.name.asc())
+        .limit(10)
+        .all()
+    )
+
+    return {
+        "success": True,
+        "items": [
+            {
+                "id": party.id,
+                "name": party.name,
+                "party_type": party.party_type or "individual",
+                "id_number": party.id_number or "",
+                "cr_number": party.cr_number or "",
+                "phone": party.phone or "",
+                "address": party.address or "",
+                "national_address": party.national_address or "",
+                "city": party.city or "",
+            }
+            for party in parties
+        ],
+    }
+
+
+@router.get("/api/parties/{party_id}")
+async def get_opponent_party_for_incoming_case(
+    party_id: int,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not user.office_id:
+        raise HTTPException(status_code=401, detail="غير مصرح")
+    if not check_user_permission(user, "incoming_cases", "view"):
+        raise HTTPException(status_code=403, detail="غير مصرح لك بعرض الأطراف")
+
+    party = (
+        db.query(LawParties)
+        .filter(
+            LawParties.id == party_id,
+            LawParties.office_id == user.office_id,
+            LawParties.is_deleted == 0,
+        )
+        .first()
+    )
+    if not party:
+        raise HTTPException(status_code=404, detail="الطرف غير موجود")
+
+    return {
+        "success": True,
+        "party": {
+            "id": party.id,
+            "name": party.name,
+            "party_type": party.party_type or "individual",
+            "id_number": party.id_number or "",
+            "cr_number": party.cr_number or "",
+            "phone": party.phone or "",
+            "address": party.address or "",
+            "national_address": party.national_address or "",
+            "city": party.city or "",
+        },
+    }
 
 
 # ============================================================================

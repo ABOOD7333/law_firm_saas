@@ -834,15 +834,20 @@ input[type="date"].custom-input {
                             <div class="form-grid-3">
                                 <div class="custom-form-group">
                                     <label class="custom-label">صفة / نوع الخصم <span style="color: #e11d48;">*</span></label>
-                                    <select name="opponent_type" class="custom-select" required>
+                                    <select name="opponent_type" id="opponentTypeSelect" class="custom-select" required>
                                         <option value="فرد" selected>فرد (شخص طبيعي)</option>
                                         <option value="شركة / مؤسسة">شركة أو مؤسسة تجارية</option>
                                         <option value="جهة حكومية">جهة حكومية / عامة</option>
                                     </select>
                                 </div>
-                                <div class="custom-form-group">
-                                    <label class="custom-label">الاسم الكامل للخصم <span style="color: #e11d48;">*</span></label>
-                                    <input type="text" name="opponent_name" required class="custom-input" placeholder="الاسم الرباعي أو اسم المنشأة...">
+                                <div class="custom-form-group" id="opponentPartyLookup" style="position: relative;">
+                                    <label class="custom-label">اختيار الطرف / الاسم الكامل للخصم <span style="color: #e11d48;">*</span></label>
+                                    <input type="text" name="opponent_name" id="opponentNameInput" required class="custom-input" placeholder="اكتب اسم الخصم للبحث في الأطراف المسجلة..." autocomplete="off" aria-autocomplete="list" aria-controls="opponentPartySuggestions" aria-expanded="false">
+                                    <div id="opponentPartySuggestions" role="listbox" style="display: none; position: absolute; top: 100%; right: 0; left: 0; z-index: 1000; max-height: 240px; overflow-y: auto; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; box-shadow: 0 12px 28px rgba(15,23,42,.16);"></div>
+                                    <button type="button" onclick="openNewOpponentPartyForm()" style="width: 100%; margin-top: 8px; padding: 7px 10px; border: 1px solid #bfdbfe; border-radius: 7px; background: #eff6ff; color: #1d4ed8; font-family: inherit; font-size: .78rem; font-weight: 700; text-align: right; cursor: pointer;">
+                                        <i class="fa-solid fa-user-plus"></i> إضافة خصم جديد من سجل الأطراف والمتنازعين
+                                    </button>
+                                    <div id="opponentPartyStatus" aria-live="polite" style="min-height: 20px; margin-top: 4px; color: #047857; font-size: .8rem; font-weight: 700;"></div>
                                 </div>
                                 <div class="custom-form-group">
                                     <label class="custom-label">رقم الهوية / السجل التجاري للخصم</label>
@@ -2230,5 +2235,201 @@ function cancelRecordFromModal() {
         alert('حدث خطأ أثناء الإلغاء.');
     });
 }
+
+let opponentSearchTimer = null;
+let opponentSearchSequence = 0;
+let opponentActiveOption = -1;
+let opponentPartyPopup = null;
+
+function closeOpponentSuggestions() {
+    const input = document.getElementById('opponentNameInput');
+    const list = document.getElementById('opponentPartySuggestions');
+    if (!input || !list) return;
+    list.style.display = 'none';
+    list.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    opponentActiveOption = -1;
+}
+
+function fillOpponentFromParty(party) {
+    const nameInput = document.getElementById('opponentNameInput');
+    const typeSelect = document.getElementById('opponentTypeSelect');
+    const idInput = document.querySelector('#incomingCreateForm [name="opponent_id_number"]');
+    const phoneInput = document.querySelector('#incomingCreateForm [name="opponent_phone"]');
+    const addressInput = document.querySelector('#incomingCreateForm [name="opponent_address"]');
+    const status = document.getElementById('opponentPartyStatus');
+    if (!nameInput) return;
+
+    nameInput.value = party.name || '';
+    nameInput.dataset.partyId = String(party.id || '');
+    if (typeSelect) {
+        const rawType = String(party.party_type || 'individual').toLowerCase();
+        typeSelect.value = rawType === 'corporate' || rawType === 'company'
+            ? 'شركة / مؤسسة'
+            : rawType === 'government' || rawType === 'جهة حكومية'
+                ? 'جهة حكومية'
+                : 'فرد';
+    }
+    if (idInput) {
+        const isCompany = ['corporate', 'company', 'شركة', 'مؤسسة'].includes(String(party.party_type || '').toLowerCase());
+        idInput.value = isCompany
+            ? (party.cr_number || party.id_number || '')
+            : (party.id_number || party.cr_number || '');
+    }
+    if (phoneInput) phoneInput.value = party.phone || '';
+    if (addressInput) {
+        addressInput.value = party.national_address || [party.city, party.address].filter(Boolean).join('، ');
+    }
+    if (status) {
+        status.textContent = `تم اختيار الطرف: ${party.name || ''}. يمكنك مراجعة البيانات وتعديلها.`;
+    }
+    closeOpponentSuggestions();
+}
+
+function openNewOpponentPartyForm() {
+    opponentPartyPopup = window.open(
+        '/parties?return_to=incoming_case',
+        'lawsaasOpponentPartyRegistration',
+        'popup,width=1180,height=900,resizable=yes,scrollbars=yes'
+    );
+    if (!opponentPartyPopup) {
+        alert('تعذر فتح نافذة إضافة الطرف. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.');
+        return;
+    }
+    opponentPartyPopup.focus();
+}
+
+async function fetchOpponentParty(partyId) {
+    const response = await fetch(`/incoming-cases/api/parties/${encodeURIComponent(partyId)}`, {
+        headers: { 'Accept': 'application/json' }
+    });
+    if (!response.ok) throw new Error('party lookup failed');
+    const data = await response.json();
+    if (!data.success || !data.party) throw new Error('party not found');
+    fillOpponentFromParty(data.party);
+}
+
+function initOpponentPartyAutocomplete() {
+    const wrapper = document.getElementById('opponentPartyLookup');
+    const input = document.getElementById('opponentNameInput');
+    const list = document.getElementById('opponentPartySuggestions');
+    const status = document.getElementById('opponentPartyStatus');
+    if (!wrapper || !input || !list || input.dataset.lookupReady) return;
+    input.dataset.lookupReady = 'true';
+
+    const showMessage = (message) => {
+        list.replaceChildren();
+        const item = document.createElement('div');
+        item.textContent = message;
+        item.style.cssText = 'padding:10px 12px;color:#64748b;font-size:.86rem;';
+        list.appendChild(item);
+        list.style.display = 'block';
+        input.setAttribute('aria-expanded', 'true');
+    };
+
+    const selectParty = (party) => fillOpponentFromParty(party);
+
+    input.addEventListener('input', () => {
+        input.dataset.partyId = '';
+        if (status) status.textContent = '';
+        const query = input.value.trim();
+        const sequence = ++opponentSearchSequence;
+        clearTimeout(opponentSearchTimer);
+        if (query.length < 2) {
+            closeOpponentSuggestions();
+            return;
+        }
+
+        showMessage('جارٍ البحث في الأطراف المسجلة...');
+        opponentSearchTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`/incoming-cases/api/parties/search?q=${encodeURIComponent(query)}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error('party search failed');
+                const data = await response.json();
+                if (sequence !== opponentSearchSequence) return;
+
+                list.replaceChildren();
+                if (!data.items || data.items.length === 0) {
+                    showMessage('لا توجد أسماء مطابقة. يمكنك إضافة خصم جديد من سجل الأطراف.');
+                    return;
+                }
+
+                data.items.forEach((party, index) => {
+                    const option = document.createElement('button');
+                    option.type = 'button';
+                    option.setAttribute('role', 'option');
+                    option.setAttribute('aria-selected', 'false');
+                    option.dataset.optionIndex = String(index);
+                    option.style.cssText = 'display:block;width:100%;padding:10px 12px;border:0;border-bottom:1px solid #e2e8f0;background:#fff;text-align:right;font:inherit;cursor:pointer;color:#1e293b;';
+                    const typeLabel = party.party_type === 'corporate'
+                        ? 'شركة / مؤسسة'
+                        : party.party_type === 'government'
+                            ? 'جهة حكومية'
+                            : 'فرد';
+                    option.textContent = `${party.name} — ${typeLabel}${party.phone ? ` — ${party.phone}` : ''}`;
+                    option.addEventListener('mouseenter', () => {
+                        opponentActiveOption = index;
+                        updateOpponentActiveOption();
+                    });
+                    option.addEventListener('click', () => selectParty(party));
+                    list.appendChild(option);
+                });
+                opponentActiveOption = -1;
+                list.style.display = 'block';
+                input.setAttribute('aria-expanded', 'true');
+            } catch (error) {
+                if (sequence !== opponentSearchSequence) return;
+                showMessage('تعذر البحث الآن. يمكنك متابعة إدخال البيانات أو إضافة خصم جديد.');
+            }
+        }, 250);
+    });
+
+    input.addEventListener('keydown', (event) => {
+        const options = Array.from(list.querySelectorAll('button[role="option"]'));
+        if (event.key === 'ArrowDown' && options.length) {
+            event.preventDefault();
+            opponentActiveOption = (opponentActiveOption + 1) % options.length;
+            updateOpponentActiveOption();
+        } else if (event.key === 'ArrowUp' && options.length) {
+            event.preventDefault();
+            opponentActiveOption = (opponentActiveOption - 1 + options.length) % options.length;
+            updateOpponentActiveOption();
+        } else if (event.key === 'Enter' && options.length && opponentActiveOption >= 0) {
+            event.preventDefault();
+            options[opponentActiveOption].click();
+        } else if (event.key === 'Escape') {
+            closeOpponentSuggestions();
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!wrapper.contains(event.target)) closeOpponentSuggestions();
+    });
+}
+
+function updateOpponentActiveOption() {
+    const list = document.getElementById('opponentPartySuggestions');
+    if (!list) return;
+    const options = Array.from(list.querySelectorAll('button[role="option"]'));
+    options.forEach((option, index) => {
+        const active = index === opponentActiveOption;
+        option.style.background = active ? '#eff6ff' : '#fff';
+        option.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+}
+
+window.addEventListener('message', async (event) => {
+    if (event.origin !== window.location.origin || event.data?.type !== 'lawsaas-party-added') return;
+    if (opponentPartyPopup && event.source !== opponentPartyPopup) return;
+    try {
+        await fetchOpponentParty(event.data.partyId);
+    } catch (error) {
+        alert('تم تسجيل الطرف، لكن تعذر تحميل بياناته. اكتب اسمه للبحث عنه واختياره.');
+    }
+});
+
+document.addEventListener('DOMContentLoaded', initOpponentPartyAutocomplete);
 </script>
 {% endblock %}

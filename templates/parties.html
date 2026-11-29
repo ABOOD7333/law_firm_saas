@@ -254,7 +254,7 @@
         <div style="padding: 24px; overflow-y: auto; flex: 1;">
             <form action="/parties/add" method="post" id="addPartyForm">
                 <input type="hidden" name="csrf_token" value="{{ request.cookies.get('csrf_token', '') }}">
-                <input type="hidden" name="redirect_to" value="parties">
+                <input type="hidden" name="redirect_to" value="{% if return_to == 'incoming_case' %}incoming_case{% else %}parties{% endif %}">
 
                 <!-- 1. هوية الطرف وتصنيفه القانوني -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
@@ -806,6 +806,22 @@
 
     document.addEventListener("DOMContentLoaded", () => {
         loadRefDataDropdown('party_role', 'select[name="role_key"], #roleFilter');
+
+        const returnTo = {{ return_to | tojson }};
+        const partyAddedId = {{ party_added_id | tojson }};
+        if (returnTo === 'incoming_case' && partyAddedId) {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage(
+                    { type: 'lawsaas-party-added', partyId: Number(partyAddedId) },
+                    window.location.origin
+                );
+                window.close();
+            }
+        } else if (returnTo === 'incoming_case') {
+            openAddPartyModal();
+            const roleSelect = document.querySelector('#addPartyForm select[name="role_key"]');
+            if (roleSelect) roleSelect.value = 'خصم';
+        }
 
         const addForm = document.getElementById('addPartyForm');
         if (addForm) {
