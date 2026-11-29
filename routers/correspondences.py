@@ -415,12 +415,8 @@ async def get_case_parties_api(
         return {"parties": []}
 
     parties = []
-    # Litigant parties
-    lit_parties = db.query(LawParties).filter(
-        LawParties.case_id == case_id,
-        LawParties.office_id == user.office_id,
-        LawParties.is_deleted == 0
-    ).all()
+    # Litigant parties (law_parties is independent of case_id)
+    lit_parties = []
     for p in lit_parties:
         parties.append({
             "name": p.name,

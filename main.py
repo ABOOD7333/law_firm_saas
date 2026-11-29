@@ -1911,7 +1911,6 @@ async def add_case(
 
     if opp_name:
         opp_party = LawParties(
-            case_id=new_case.id,
             office_id=office_id,
             name=opp_name,
             role_key="خصم",

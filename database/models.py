@@ -153,7 +153,6 @@ class LawCases(Base):
     legal_opinion: Mapped[Optional[str]] = mapped_column(Text)
     consultation_client_name: Mapped[Optional[str]] = mapped_column(Text)
 
-    law_parties: Mapped[List['LawParties']] = relationship('LawParties', back_populates='law_case')
     law_hearings: Mapped[List['LawHearings']] = relationship('LawHearings', back_populates='law_case')
     law_documents: Mapped[List['LawDocuments']] = relationship('LawDocuments', back_populates='law_case')
     law_pleadings: Mapped[List['LawPleadings']] = relationship('LawPleadings', back_populates='law_case')
@@ -243,7 +242,6 @@ class LawOffices(Base):
 class LawParties(Base):
     __tablename__ = 'law_parties'
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    case_id: Mapped[int] = mapped_column(ForeignKey('law_cases.id', ondelete='CASCADE'), index=True)
     office_id: Mapped[int] = mapped_column(ForeignKey('law_offices.id'), index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     role_key: Mapped[str] = mapped_column(Text, nullable=False)
@@ -271,8 +269,6 @@ class LawParties(Base):
     created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
     updated_at: Mapped[Optional[str]] = mapped_column(Text)
     is_deleted: Mapped[int] = mapped_column(Integer, server_default=text('0'), nullable=False)
-
-    law_case: Mapped['LawCases'] = relationship('LawCases', back_populates='law_parties')
 
 class LawHearings(Base):
     __tablename__ = 'law_hearings'

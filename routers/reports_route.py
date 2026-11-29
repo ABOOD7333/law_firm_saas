@@ -1707,8 +1707,7 @@ async def run_specific_report(
                 client = case.law_clients[0] if (case and case.law_clients) else (db.query(LawClients).filter(LawClients.case_id == h.case_id).first() if h.case_id else None)
                 client_str = f"{client.name} (مدعٍ)" if client else "الموكل المعتمد (مدعٍ)"
 
-                opp = db.query(LawParties).filter(LawParties.case_id == h.case_id, LawParties.role_key == 'opponent').first()
-                opp_str = f"{opp.name} ({opp.legal_capacity or 'مدعى عليه'})" if opp else "الخصم المقابل في الدعوى (مدعى عليه)"
+                opp_str = "الخصم المقابل في الدعوى (مدعى عليه)"
 
                 lawyer_name = user.name or "المحامي المترافع"
                 if case and case.lead_lawyer_id:

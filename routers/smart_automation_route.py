@@ -474,18 +474,16 @@ async def conflict_check(
     # Check in parties
     parties = db.query(LawParties).filter(
         LawParties.office_id == office_id,
-        LawParties.case_id.in_(visible_case_ids),
         LawParties.is_deleted == 0,
         LawParties.name.ilike(f"%{name}%")
     ).all()
     for p in parties:
-        case = db.query(LawCases).filter(LawCases.id == p.case_id, LawCases.office_id == office_id).first()
         results.append({
             "type": "طرف في قضية",
             "name": p.name,
             "role": p.role_key or p.party_type or "طرف",
-            "case_number": case.case_number if case else "-",
-            "case_title": case.title if case else "-"
+            "case_number": "-",
+            "case_title": "-"
         })
     # Check in clients
     clients = db.query(LawClients).filter(

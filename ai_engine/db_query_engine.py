@@ -725,13 +725,11 @@ class DBQueryEngine:
         # عدد الأطراف في القضايا
         parties_query = (
             self.db.query(LawParties)
-            .join(LawCases, LawParties.case_id == LawCases.id)
             .filter(
                 LawParties.office_id == self.office_id,
                 LawParties.is_deleted == 0,
             )
         )
-        parties_query = self._apply_case_visibility_filter(parties_query)
         total_parties = parties_query.count()
 
         # قضايا منتهية

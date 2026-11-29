@@ -135,8 +135,6 @@ def perform_conflict_check(
     ]
     if exclude_party_id:
         party_filters.append(LawParties.id != exclude_party_id)
-    if exclude_case_id:
-        party_filters.append(LawParties.case_id != exclude_case_id)
 
     party_or_clauses = []
     if len(cleaned_name) >= 3:
@@ -166,28 +164,6 @@ def perform_conflict_check(
                 match_reasons.append("تطابق في رقم السجل التجاري")
 
             case_info = None
-            if p.case_id:
-                c_obj = db.query(LawCases).filter(
-                    LawCases.id == p.case_id,
-                    LawCases.office_id == office_id,
-                    LawCases.is_deleted == 0
-                ).first()
-                if c_obj:
-                    # Find client of this case via LawParties where role_key == 'موكل'
-                    c_client = db.query(LawParties).filter(
-                        LawParties.case_id == c_obj.id,
-                        LawParties.role_key == "موكل",
-                        LawParties.is_deleted == 0
-                    ).first()
-                    client_name = c_client.name if c_client else "غير محدد"
-
-                    case_info = {
-                        "id": c_obj.id,
-                        "case_number": c_obj.case_number or f"#{c_obj.id}",
-                        "title": c_obj.title or "بدون عنوان",
-                        "status": c_obj.status_key or "قيد النظر",
-                        "client_name": client_name
-                    }
 
             party_matches.append({
                 "type": f"طرف ({p.role_key or 'طرف'})",

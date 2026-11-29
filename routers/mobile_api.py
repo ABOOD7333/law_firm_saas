@@ -612,8 +612,6 @@ async def get_mobile_parties(
         LawParties.office_id == user.office_id,
         LawParties.is_deleted == 0
     )
-    if case_id:
-        query = query.filter(LawParties.case_id == case_id)
     if q:
         search_filter = f"%{q}%"
         query = query.filter(or_(

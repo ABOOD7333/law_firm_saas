@@ -352,6 +352,7 @@
                 <label><i class="fa-solid fa-coins"></i> عملة السداد:</label>
                 <select id="currencySelect" class="currency-select" onchange="switchCurrency(this.value)">
                     <option value="USD" selected>دولار أمريكي (USD $)</option>
+                    <option value="YER_SOUTH">ريال قعيطي (عدن/جنوب)</option>
                     <option value="YER">ريال يمني (YER)</option>
                     <option value="SAR">ريال سعودي (SAR)</option>
                 </select>
@@ -669,6 +670,7 @@
 
         const EXCHANGE_RATES = {
             USD: 1.0,
+            YER_SOUTH: 2050.0,
             YER: 535.0,
             SAR: 3.75
         };
@@ -698,7 +700,9 @@
         function formatCurrency(amountUSD) {
             const rate = EXCHANGE_RATES[currentCurrency] || 1.0;
             const converted = amountUSD * rate;
-            if (currentCurrency === 'YER') {
+            if (currentCurrency === 'YER_SOUTH') {
+                return Math.round(converted).toLocaleString('en-US') + ' ريال قعيطي';
+            } else if (currentCurrency === 'YER') {
                 return Math.round(converted).toLocaleString('en-US') + ' YER';
             } else if (currentCurrency === 'SAR') {
                 return converted.toFixed(2) + ' SAR';

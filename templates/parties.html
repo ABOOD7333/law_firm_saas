@@ -95,20 +95,11 @@
             </select>
         </div>
 
-        <div>
-            <select name="case_id" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif; font-size: 0.9rem;">
-                <option value="">جميع القضايا</option>
-                {% for c in cases %}
-                <option value="{{ c.id }}" {% if filters.case_id and filters.case_id|string == c.id|string %}selected{% endif %}>{{ c.case_number }} - {{ c.title }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
         <button type="submit" class="btn-primary" style="padding: 10px 18px; font-family: 'Cairo', sans-serif; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-filter"></i> تصفية
         </button>
 
-        {% if filters.q or filters.role or filters.capacity or filters.case_id %}
+        {% if filters.q or filters.role or filters.capacity %}
         <a href="/parties" style="padding: 10px 14px; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.85rem;" title="إعادة ضبط">
             <i class="fa-solid fa-arrow-rotate-right"></i>
         </a>
@@ -126,7 +117,6 @@
                     <th style="padding: 14px 16px;">الدور والصفة القضائية</th>
                     <th style="padding: 14px 16px;">رقم الهوية / السجل</th>
                     <th style="padding: 14px 16px;">بيانات التواصل</th>
-                    <th style="padding: 14px 16px;">القضية المرتبطة</th>
                     <th style="padding: 14px 16px;">الممثل القانوني / محامي الخصم</th>
                     <th style="padding: 14px 16px;">فحص التعارض</th>
                     <th style="padding: 14px 16px; text-align: center;">إجراءات</th>
@@ -183,16 +173,6 @@
                         <div dir="ltr" style="text-align: right; color: #0284c7; margin-top: 2px;">{{ party.email }}</div>
                         {% endif %}
                         {% if not party.phone and not party.email %}
-                        <span style="color: #94a3b8;">-</span>
-                        {% endif %}
-                    </td>
-                    <td style="padding: 14px 16px;">
-                        {% if party.law_case %}
-                        <a href="/cases/{{ party.case_id }}" style="color: #1e40af; text-decoration: none; font-weight: 700; font-size: 0.88rem; display: block;">
-                            <i class="fa-solid fa-scale-balanced" style="font-size: 0.8rem;"></i> {{ party.law_case.case_number }}
-                        </a>
-                        <small style="color: #64748b; font-size: 0.8rem;">{{ party.law_case.title[:35] }}</small>
-                        {% else %}
                         <span style="color: #94a3b8;">-</span>
                         {% endif %}
                     </td>
@@ -319,21 +299,12 @@
                 <!-- 2. الصفة الإجرائية والقضية المرتبطة -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
                     <div style="font-weight: 700; color: #1e3a8a; margin-bottom: 16px; font-size: 0.98rem; display: flex; align-items: center; gap: 8px;">
-                        <i class="fa-solid fa-gavel"></i> ثانياً: الصفة الإجرائية والقضية
+                        <i class="fa-solid fa-gavel"></i> ثانياً: الصفة الإجرائية
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; margin-bottom: 14px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px;">
                         <div class="form-group">
-                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155; font-size: 0.9rem;">القضية المرتبطة <span style="color: red;">*</span></label>
-                            <select name="case_id" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                                <option value="">-- اختر القضية المسجلة --</option>
-                                {% for case in cases %}
-                                <option value="{{ case.id }}">{{ case.case_number }} - {{ case.title }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155; font-size: 0.9rem;">الدور العام في القضية <span style="color: red;">*</span></label>
+                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155; font-size: 0.9rem;">الدور العام <span style="color: red;">*</span></label>
                             <select name="role_key" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif;">
                                 <option value="موكل">موكل (طرفنا)</option>
                                 <option value="خصم">خصم (الطرف المقابل)</option>
@@ -564,19 +535,11 @@
                 <!-- 2. الصفة والقضية -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px;">
                     <div style="font-weight: 700; color: #1e3a8a; margin-bottom: 12px; font-size: 0.95rem;">
-                        <i class="fa-solid fa-gavel"></i> الصفة الإجرائية والقضية
+                        <i class="fa-solid fa-gavel"></i> الصفة الإجرائية
                     </div>
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; margin-bottom: 12px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px;">
                         <div>
-                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155;">القضية <span style="color: red;">*</span></label>
-                            <select name="case_id" id="edit_party_case_id" required style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                                {% for case in cases %}
-                                <option value="{{ case.id }}">{{ case.case_number }} - {{ case.title }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div>
-                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155;">الدور في القضية</label>
+                            <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #334155;">الدور</label>
                             <select name="role_key" id="edit_party_role_key" style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif;">
                                 <option value="موكل">موكل</option>
                                 <option value="خصم">خصم</option>
@@ -763,7 +726,6 @@
             .then(res => res.json())
             .then(data => {
                 document.getElementById('edit_party_id').value = data.id;
-                document.getElementById('edit_party_case_id').value = data.case_id;
                 document.getElementById('edit_party_name').value = data.name || '';
                 document.getElementById('edit_party_type').value = data.party_type || 'individual';
                 document.getElementById('edit_party_nationality').value = data.nationality || '';

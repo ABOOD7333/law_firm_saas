@@ -28,8 +28,8 @@ async def get_case_recipients(
             "type": "موكل", "phone": c.phone or "",
             "email": c.email or "", "has_phone": bool(c.phone), "has_email": bool(c.email)
         })
-    # Parties
-    parties = db.query(LawParties).filter(LawParties.case_id == case_id).all()
+    # Parties (law_parties is independent of case_id)
+    parties = []
     for p in parties:
         recipients.append({
             "id": f"party_{p.id}", "name": p.name,

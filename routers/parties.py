@@ -48,7 +48,6 @@ async def parties_page(
     q: str = None,
     role: str = None,
     capacity: str = None,
-    case_id: int = None,
     party_type: str = None,
     db: Session = Depends(get_db),
     user: AccessProfiles = Depends(get_current_user)
@@ -64,20 +63,6 @@ async def parties_page(
             LawParties.office_id == office_id,
             LawParties.is_deleted == 0
         )
-        cases_query = db.query(LawCases).filter(
-            LawCases.office_id == office_id,
-            LawCases.is_deleted == 0
-        )
-
-        # RBAC: Restrict lawyer to their assigned cases if not permitted to view all
-        if user.role in ['محامي', 'محامٍ'] and getattr(user, 'can_view_all_cases', 1) == 0:
-            accessible_case_ids = db.query(LawCases.id).filter(
-                LawCases.office_id == office_id,
-                LawCases.lead_lawyer_id == user.id,
-                LawCases.is_deleted == 0
-            ).subquery()
-            parties_query = parties_query.filter(LawParties.case_id.in_(accessible_case_ids))
-            cases_query = cases_query.filter(LawCases.lead_lawyer_id == user.id)
 
         # Search Query (Arabic & Multi-field)
         if q and q.strip():
@@ -101,11 +86,8 @@ async def parties_page(
             parties_query = parties_query.filter(LawParties.legal_capacity == capacity.strip())
         if party_type and party_type.strip():
             parties_query = parties_query.filter(LawParties.party_type == party_type.strip())
-        if case_id:
-            parties_query = parties_query.filter(LawParties.case_id == case_id)
 
         parties = parties_query.order_by(desc(LawParties.id)).all()
-        cases = cases_query.order_by(LawCases.case_number.asc()).all()
 
         # Stats Counters
         total_parties = db.query(LawParties).filter(LawParties.office_id == office_id, LawParties.is_deleted == 0).count()
@@ -119,7 +101,6 @@ async def parties_page(
             context={
                 "user": user,
                 "parties": parties,
-                "cases": cases,
                 "total_parties": total_parties,
                 "total_clients": total_clients,
                 "total_opponents": total_opponents,
@@ -128,8 +109,7 @@ async def parties_page(
                     "q": q or "",
                     "role": role or "",
                     "capacity": capacity or "",
-                    "party_type": party_type or "",
-                    "case_id": case_id or ""
+                    "party_type": party_type or ""
                 },
                 "active_page": "parties"
             }
@@ -141,7 +121,6 @@ async def parties_page(
 @router.post("/parties/add")
 async def add_party(
     request: Request,
-    case_id: int = Form(...),
     name: str = Form(...),
     role_key: str = Form(...),
     party_type: str = Form("individual"),
@@ -176,20 +155,7 @@ async def add_party(
 
     # Permission check
     if not check_user_permission(user, 'cases', 'edit') and not check_user_permission(user, 'cases', 'add'):
-        raise HTTPException(status_code=403, detail="غير مصرح لك بإضافة أطراف للقضايا")
-
-    # IDOR Check: Ensure case belongs to the tenant's office
-    case = db.query(LawCases).filter(
-        LawCases.id == case_id,
-        LawCases.office_id == office_id,
-        LawCases.is_deleted == 0
-    ).first()
-    if not case:
-        raise HTTPException(status_code=404, detail="القضية غير موجودة أو غير مصرح بالوصول إليها")
-
-    # RBAC Check: Ensure assigned lawyer if restricted
-    if user.role in ['محامي', 'محامٍ'] and getattr(user, 'can_view_all_cases', 1) == 0 and case.lead_lawyer_id != user.id:
-        raise HTTPException(status_code=403, detail="غير مصرح لك بإضافة أطراف لهذه القضية")
+        raise HTTPException(status_code=403, detail="غير مصرح لك بإضافة أطراف")
 
     # Input sanitization
     safe_name = sanitize_input(name, 200)
@@ -205,13 +171,11 @@ async def add_party(
         id_number=sanitize_input(id_number, 50),
         cr_number=sanitize_input(cr_number, 50),
         phone=sanitize_input(phone, 30),
-        target_role=role_key or "طرف",
-        exclude_case_id=case_id
+        target_role=role_key or "طرف"
     )
     final_conflict_status = "conflict_detected" if coi_res.get("has_conflict") else "clear"
 
     party = LawParties(
-        case_id=case_id,
         office_id=office_id,
         name=safe_name,
         role_key=sanitize_input(role_key, 50),
@@ -240,18 +204,15 @@ async def add_party(
     db.add(party)
     db.commit()
 
-    log_party_audit(db, office_id, user, "إضافة طرف قضائي", party, f"في القضية: {case.case_number}")
+    log_party_audit(db, office_id, user, "إضافة طرف قضائي", party, "")
 
-    if redirect_to == "parties":
-        return RedirectResponse(url="/parties?msg=added", status_code=303)
-    return RedirectResponse(url=f"/cases/{case_id}", status_code=303)
+    return RedirectResponse(url="/parties?msg=added", status_code=303)
 
 
 @router.post("/parties/edit")
 async def edit_party(
     request: Request,
     party_id: int = Form(...),
-    case_id: int = Form(...),
     name: str = Form(...),
     role_key: str = Form(...),
     party_type: str = Form("individual"),
@@ -293,27 +254,11 @@ async def edit_party(
         raise HTTPException(status_code=404, detail="الطرف القضائي غير موجود")
     if not check_user_permission(user, "cases", "edit"):
         raise HTTPException(status_code=403, detail="غير مصرح بتعديل الأطراف")
-    if party.case_id and not user_can_access_case(db, user, party.case_id):
-        raise HTTPException(status_code=403, detail="غير مصرح بهذه القضية")
-
-    # IDOR Check: Ensure destination case belongs to the tenant's office
-    case = db.query(LawCases).filter(
-        LawCases.id == case_id,
-        LawCases.office_id == office_id,
-        LawCases.is_deleted == 0
-    ).first()
-    if not case or not user_can_access_case(db, user, case_id):
-        raise HTTPException(status_code=403, detail="غير مصرح بتعديل هذا الطرف")
-
-    # RBAC Check: Ensure assigned lawyer if restricted
-    if user.role in ['محامي', 'محامٍ'] and getattr(user, 'can_view_all_cases', 1) == 0 and case.lead_lawyer_id != user.id:
-        raise HTTPException(status_code=403, detail="غير مصرح لك بتعديل أطراف هذه القضية")
 
     safe_name = sanitize_input(name, 200)
     if not safe_name:
         raise HTTPException(status_code=400, detail="اسم الطرف مطلوب")
 
-    party.case_id = case_id
     party.name = safe_name
     party.role_key = sanitize_input(role_key, 50)
     party.party_type = sanitize_input(party_type, 30)
@@ -338,18 +283,15 @@ async def edit_party(
     party.internal_notes = sanitize_input(internal_notes, 2000)
 
     db.commit()
-    log_party_audit(db, office_id, user, "تعديل طرف قضائي", party, f"تم التحديث في القضية: {case.case_number}")
+    log_party_audit(db, office_id, user, "تعديل طرف قضائي", party, "")
 
-    if redirect_to == "parties":
-        return RedirectResponse(url="/parties?msg=updated", status_code=303)
-    return RedirectResponse(url=f"/cases/{case_id}", status_code=303)
+    return RedirectResponse(url="/parties?msg=updated", status_code=303)
 
 
 @router.post("/parties/delete")
 async def delete_party(
     request: Request,
     party_id: int = Form(...),
-    case_id: int = Form(None),
     redirect_to: str = Form(None),
     db: Session = Depends(get_db),
     user: AccessProfiles = Depends(get_current_user)
@@ -371,20 +313,12 @@ async def delete_party(
     if not check_user_permission(user, "cases", "edit"):
         raise HTTPException(status_code=403, detail="غير مصرح بحذف الأطراف")
 
-    # RBAC Check: Ensure assigned lawyer if restricted
-    if party.case_id:
-        c = db.query(LawCases).filter(LawCases.id == party.case_id, LawCases.office_id == office_id, LawCases.is_deleted == 0).first()
-        if not c or not user_can_access_case(db, user, party.case_id):
-            raise HTTPException(status_code=403, detail="غير مصرح لك بحذف أطراف هذه القضية")
-
     party.is_deleted = 1
     db.commit()
 
     log_party_audit(db, office_id, user, "حذف طرف قضائي", party, "تم نقل الطرف لسجل الأطراف المحذوفة بأمان")
 
-    if redirect_to == "parties" or not case_id:
-        return RedirectResponse(url="/parties?msg=deleted", status_code=303)
-    return RedirectResponse(url=f"/cases/{case_id}", status_code=303)
+    return RedirectResponse(url="/parties?msg=deleted", status_code=303)
 
 
 @router.get("/api/parties/{party_id}")
@@ -405,9 +339,6 @@ async def get_party_details(
     ).first()
     if not p:
         raise HTTPException(status_code=404, detail="الطرف غير موجود")
-
-    if p.case_id and not user_can_access_case(db, user, p.case_id):
-        raise HTTPException(status_code=403, detail="غير مصرح بالوصول إلى القضية")
 
     can_view_internal = check_user_permission(user, "cases", "edit")
 
@@ -435,8 +366,5 @@ async def get_party_details(
         "poa_date": p.poa_date or "",
         "conflict_status": p.conflict_status or "clear",
         "internal_notes": (p.internal_notes or "") if can_view_internal else "",
-        "case_id": p.case_id,
-        "case_number": p.law_case.case_number if p.law_case else "",
-        "case_title": p.law_case.title if p.law_case else "",
         "created_at": p.created_at or ""
     }

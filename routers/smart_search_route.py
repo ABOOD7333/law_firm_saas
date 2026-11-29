@@ -118,7 +118,6 @@ async def search_page(
             results["parties"] = db.query(LawParties).filter(
                 LawParties.office_id == office_id,
                 LawParties.is_deleted == 0,
-                LawParties.case_id.in_(case_ids) if case_ids else LawParties.id == -1,
                 or_(
                     LawParties.name.ilike(like),
                     LawParties.phone.ilike(like),
