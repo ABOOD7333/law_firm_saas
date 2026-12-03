@@ -560,7 +560,7 @@
 
             // جلب البيانات التفصيلية وتعبئة باقي حقول النموذج
             let fullDetails = caseItem;
-            if (!caseItem.client_name || !caseItem.court_name || !caseItem.lead_lawyer_name) {
+            if (!caseItem.client_name || !caseItem.court_name || !caseItem.lead_lawyer_name || !caseItem.opponent_name || !caseItem.opponent_party_id) {
                 const fetched = await fetchCaseDetails(caseItem.id);
                 if (fetched) {
                     fullDetails = Object.assign({}, caseItem, fetched);
