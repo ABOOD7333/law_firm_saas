@@ -94,6 +94,7 @@ async def test_incoming_cases_flow():
             rec_police = LawIncomingCases(
                 office_id=office_id,
                 section_key="police",
+                internal_number="1",
                 client_id=client_id,
                 client_name=client_name,
                 reception_date=str(date.today()),
@@ -108,6 +109,7 @@ async def test_incoming_cases_flow():
             rec_pros = LawIncomingCases(
                 office_id=office_id,
                 section_key="prosecution",
+                internal_number="2",
                 client_id=client_id,
                 client_name=client_name,
                 reception_date=str(date.today()),
@@ -121,6 +123,7 @@ async def test_incoming_cases_flow():
             rec_fi = LawIncomingCases(
                 office_id=office_id,
                 section_key="first_instance",
+                internal_number="3",
                 client_id=client_id,
                 client_name=client_name,
                 reception_date=str(date.today()),
@@ -136,6 +139,7 @@ async def test_incoming_cases_flow():
             rec_appeal = LawIncomingCases(
                 office_id=office_id,
                 section_key="appeal",
+                internal_number="4",
                 client_id=client_id,
                 client_name=client_name,
                 reception_date=str(date.today()),
@@ -149,6 +153,7 @@ async def test_incoming_cases_flow():
             rec_enf = LawIncomingCases(
                 office_id=office_id,
                 section_key="enforcement",
+                internal_number="5",
                 client_id=client_id,
                 client_name=client_name,
                 reception_date=str(date.today()),

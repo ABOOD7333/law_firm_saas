@@ -1028,6 +1028,7 @@ class LawIncomingCases(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     office_id: Mapped[int] = mapped_column(ForeignKey('law_offices.id', ondelete='CASCADE'), nullable=False, index=True)
     section_key: Mapped[str] = mapped_column(Text, nullable=False, index=True)  # police, prosecution, first_instance, appeal, enforcement
+    internal_number: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     # Client & Relations
     client_id: Mapped[Optional[int]] = mapped_column(ForeignKey('law_clients.id', ondelete='SET NULL'), nullable=True, index=True)
     client_name: Mapped[Optional[str]] = mapped_column(Text)
@@ -1138,6 +1139,17 @@ class LawIncomingCases(Base):
 
 
 
+
+
+class LawIncomingCaseSequences(Base):
+    """عداد داخلي متزامن لترقيم ملفات الوارد لكل مكتب."""
+    __tablename__ = 'law_incoming_case_sequences'
+
+    office_id: Mapped[int] = mapped_column(
+        ForeignKey('law_offices.id', ondelete='CASCADE'),
+        primary_key=True,
+    )
+    last_number: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class LawTrustAccounts(Base):

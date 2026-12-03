@@ -521,6 +521,7 @@ input[type="date"].custom-input {
             <table class="data-table-clean">
                 <thead>
                     <tr>
+                        <th>رقم القيد الوارد</th>
                         <th>الموكل / صفته</th>
                         <th>المحامي المختص</th>
                         <th>{{ cfg.ref_field_label }}</th>
@@ -535,6 +536,7 @@ input[type="date"].custom-input {
                     {% if records %}
                         {% for r in records %}
                         <tr>
+                            <td><strong style="color: #1d4ed8;">{{ r.internal_number }}</strong></td>
                             <td>
                                 <div style="font-weight: 800; color: #0f172a;">
                                     {{ r.client_name or (r.law_client.name if r.law_client else 'غير محدد') }}
@@ -553,7 +555,7 @@ input[type="date"].custom-input {
                             <td>
                                 <strong style="color: #0f172a;">
                                 {% if section_key == 'new_claim' %}
-                                    {{ r.internal_number or ('#' ~ r.id) }} ({{ r.poa_number or 'جديد' }})
+                                    {{ r.poa_number or 'جديد' }}
                                 {% elif section_key == 'police' %}
                                     {{ r.police_report_number or '-' }}
                                 {% elif section_key == 'prosecution' %}
@@ -2083,6 +2085,8 @@ function openDetailsModal(id) {
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; font-size: 0.88rem; color: #475569;">
+                    <div><strong>رقم القيد الوارد:</strong> <span style="font-weight: 800; color: #1d4ed8;">${data.internal_number || '-'}</span></div>
+                    <div><strong>رقم القضية المرتبطة:</strong> ${data.case_number || 'غير مرتبطة'}</div>
                     <div><strong>المحامي المختص:</strong> <span style="font-weight: 700; color: #0f172a;">${data.assigned_lawyer_name || 'غير محدد'}</span></div>
                     <div><strong>تاريخ الاستلام في المكتب:</strong> ${data.reception_date}</div>
                 </div>

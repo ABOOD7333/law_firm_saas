@@ -290,7 +290,8 @@ def init_db():
         ('execution_actions_taken', 'TEXT'),
         ('office_position_on_execution', 'TEXT'),
         ('execution_attachment_path', 'TEXT'),
-        ('assigned_lawyer_id', 'INTEGER')
+        ('assigned_lawyer_id', 'INTEGER'),
+        ('internal_number', 'TEXT')
     ]
     for col_name, col_type in new_incoming_cols:
         try:
@@ -299,6 +300,61 @@ def init_db():
                 conn.execute(text(f"ALTER TABLE law_incoming_cases ADD COLUMN {col_name} {col_type};"))
         except Exception:
             pass
+
+    # Backfill office-local register numbers and seed the atomic counters.
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            if 'law_incoming_cases' in inspect(conn).get_table_names():
+                rows = conn.execute(text(
+                    "SELECT id, office_id, internal_number FROM law_incoming_cases "
+                    "ORDER BY office_id, id"
+                )).mappings().all()
+                max_number_by_office = {}
+                occupied_by_office = {}
+                record_count_by_office = {}
+                existing_count_by_office = {}
+                for row in rows:
+                    office_id = row['office_id']
+                    record_count_by_office[office_id] = record_count_by_office.get(office_id, 0) + 1
+                    occupied = occupied_by_office.setdefault(office_id, set())
+                    value = (row['internal_number'] or '').strip()
+                    if value:
+                        existing_count_by_office[office_id] = existing_count_by_office.get(office_id, 0) + 1
+                        occupied.add(value)
+                        if value.isdigit():
+                            max_number_by_office[office_id] = max(
+                                max_number_by_office.get(office_id, 0), int(value)
+                            )
+
+                for row in rows:
+                    if (row['internal_number'] or '').strip():
+                        continue
+                    office_id = row['office_id']
+                    number = max(
+                        max_number_by_office.get(office_id, 0),
+                        existing_count_by_office.get(office_id, 0),
+                    ) + 1
+                    occupied = occupied_by_office.setdefault(office_id, set())
+                    while str(number) in occupied:
+                        number += 1
+                    conn.execute(text(
+                        "UPDATE law_incoming_cases SET internal_number = :number WHERE id = :id"
+                    ), {'number': str(number), 'id': row['id']})
+                    occupied.add(str(number))
+                    max_number_by_office[office_id] = number
+
+                for office_id, count in record_count_by_office.items():
+                    last_number = max(max_number_by_office.get(office_id, 0), count)
+                    conn.execute(text(
+                        "INSERT INTO law_incoming_case_sequences (office_id, last_number) "
+                        "VALUES (:office_id, :last_number) "
+                        "ON CONFLICT (office_id) DO UPDATE SET last_number = CASE "
+                        "WHEN law_incoming_case_sequences.last_number < excluded.last_number "
+                        "THEN excluded.last_number ELSE law_incoming_case_sequences.last_number END"
+                    ), {'office_id': office_id, 'last_number': last_number})
+    except Exception:
+        raise RuntimeError("Incoming case numbering initialization failed; startup aborted") from None
 
     # Add comprehensive DMS fields to law_documents if not exists
     new_document_cols = [

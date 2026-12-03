@@ -22,7 +22,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Request, Depends, Form, File, UploadFile, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, desc, func
+from sqlalchemy import or_, and_, desc, func, text
 
 from database.database import get_db
 from database.models import (
@@ -50,7 +50,7 @@ SECTION_CONFIG = {
         "title": "قيد ورفع دعوى جديدة",
         "badge_color": "#b45309",
         "icon": "fa-solid fa-file-signature",
-        "ref_field_label": "رقم مسودة الدعوى",
+        "ref_field_label": "رقم الوكالة",
         "authority_field_label": "الجهة الموجه إليها",
         "base_number": 100,
     },
@@ -143,8 +143,25 @@ def log_incoming_audit(
 
 
 def generate_internal_number(db: Session = None, office_id: int = None, section_key: str = None) -> str:
-    """تم إيقاف وبتر التوليد التلقائي لرقم الوارد الهجري بناء على طلب المستخدم"""
-    return ""
+    """تخصيص رقم قيد تسلسلي مستقل لكل مكتب، مشترك بين أقسام الوارد."""
+    if db is None or not office_id:
+        raise ValueError("يلزم تحديد قاعدة البيانات والمكتب لتوليد رقم القيد")
+
+    dialect = db.get_bind().dialect.name
+    if dialect not in {"postgresql", "sqlite"}:
+        raise RuntimeError(f"توليد أرقام القيد غير مدعوم لقاعدة البيانات: {dialect}")
+
+    result = db.execute(
+        text(
+            "INSERT INTO law_incoming_case_sequences (office_id, last_number) "
+            "VALUES (:office_id, 1) "
+            "ON CONFLICT (office_id) DO UPDATE "
+            "SET last_number = law_incoming_case_sequences.last_number + 1 "
+            "RETURNING last_number"
+        ),
+        {"office_id": office_id},
+    )
+    return str(result.scalar_one())
 
 
 # ============================================================================
@@ -724,6 +741,7 @@ async def create_incoming_case(
     incoming_record = LawIncomingCases(
         office_id=user.office_id,
         section_key=section_key,
+        internal_number=generate_internal_number(db, user.office_id, section_key),
         client_id=final_client_id,
         client_name=final_client_name,
         case_id=case_id,
@@ -867,6 +885,7 @@ async def get_incoming_case_details(
     return {
         "id": item.id,
         "office_id": item.office_id,
+        "internal_number": item.internal_number,
         "section_key": item.section_key,
         "section_title": cfg.get("title", ""),
         "client_id": item.client_id,
