@@ -195,18 +195,18 @@
 
                         <!-- Assignee -->
                         <td style="padding: 14px 16px;">
-                            {% set assignee = none %}
+                            {% set assignee_ns = namespace(user=none) %}
                             {% for u in users %}
                                 {% if u.id == task.assignee_user_id %}
-                                    {% set assignee = u %}
+                                    {% set assignee_ns.user = u %}
                                 {% endif %}
                             {% endfor %}
-                            {% if assignee %}
+                            {% if assignee_ns.user %}
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <div style="width: 28px; height: 28px; border-radius: 50%; background: #4f46e5; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.75rem;">
-                                    {{ assignee.name[0] }}
+                                    {{ assignee_ns.user.name[0] }}
                                 </div>
-                                <span style="font-size: 0.9rem; font-weight: 600; color: #334155;">{{ assignee.name }}</span>
+                                <span style="font-size: 0.9rem; font-weight: 600; color: #334155;">{{ assignee_ns.user.name }}</span>
                             </div>
                             {% else %}
                             <span style="color: #94a3b8; font-size: 0.85rem;">غير مسند</span>
