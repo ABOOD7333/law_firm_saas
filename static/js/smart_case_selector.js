@@ -177,6 +177,35 @@
             });
         }
 
+        // بيانات الخصم المرتبط بالقضية (نموذج القضايا الواردة)
+        if (caseData.opponent_name) {
+            const name = container.querySelector('#opponentNameInput, input[name="opponent_name"]');
+            if (name) {
+                name.value = caseData.opponent_name;
+                name.dataset.partyId = caseData.opponent_party_id || '';
+                flashField(name);
+                autoFilledCount++;
+            }
+            const partyStatus = container.querySelector('#opponentPartyStatus');
+            const partySuggestions = container.querySelector('#opponentPartySuggestions');
+            if (partyStatus) partyStatus.textContent = `تم اختيار الخصم المرتبط بالقضية: ${caseData.opponent_name}. يمكنك مراجعة البيانات.`;
+            if (partySuggestions) { partySuggestions.replaceChildren(); partySuggestions.style.display = 'none'; }
+            if (name) name.setAttribute('aria-expanded', 'false');
+            const type = container.querySelector('#opponentTypeSelect, select[name="opponent_type"]');
+            if (type && caseData.opponent_type) {
+                const normalized = /company|مؤسسة|شركة/i.test(caseData.opponent_type) ? 'شركة / مؤسسة' : /government|حكوم/i.test(caseData.opponent_type) ? 'جهة حكومية' : 'فرد';
+                type.value = normalized;
+                flashField(type);
+                autoFilledCount++;
+            }
+            const idNumber = container.querySelector('input[name="opponent_id_number"]');
+            const phone = container.querySelector('input[name="opponent_phone"]');
+            const address = container.querySelector('input[name="opponent_address"]');
+            [[idNumber, caseData.opponent_id_number], [phone, caseData.opponent_phone], [address, caseData.opponent_address]].forEach(([field, value]) => {
+                if (field && value) { field.value = value; flashField(field); autoFilledCount++; }
+            });
+        }
+
         // إشعار مرئي أنيق بتعبئة البيانات تلقائياً
         if (autoFilledCount > 0) {
             showAutoFillBadge(container, caseData.case_number, autoFilledCount);
@@ -289,6 +318,9 @@
         searchInput.className = 'smart-case-search-input';
         searchInput.placeholder = isSelect ? 'اكتب رقم القضية أو اختر من القائمة...' : 'اكتب أو اختر رقم القضية...';
         searchInput.autocomplete = 'off';
+        searchInput.setAttribute('role', 'combobox');
+        searchInput.setAttribute('aria-autocomplete', 'list');
+        searchInput.setAttribute('aria-expanded', 'false');
         searchInput.style.cssText = `
             width: 100%;
             padding: 9px 38px 9px 62px;
@@ -328,6 +360,9 @@
         // قائمة النتائج المنسدلة
         const dropdownMenu = document.createElement('div');
         dropdownMenu.className = 'smart-case-dropdown-menu';
+        dropdownMenu.id = `smart-case-options-${Math.random().toString(36).slice(2)}`;
+        dropdownMenu.setAttribute('role', 'listbox');
+        searchInput.setAttribute('aria-controls', dropdownMenu.id);
         dropdownMenu.style.cssText = `
             display: none;
             position: absolute;
@@ -421,6 +456,7 @@
         // مؤقت تأخير الاستعلام للبحث الحي عبر الخادم
         let debounceTimer = null;
         let activeQuery = '';
+        let activeOptionIndex = -1;
 
         // دالة عرض النتائج مرتبة حسب الأقرب لرقم وعنوان البحث
         function renderItems(items, query = '') {
@@ -444,6 +480,9 @@
             sortedItems.forEach((item) => {
                 const row = document.createElement('div');
                 row.className = 'smart-case-item';
+                row.id = `${dropdownMenu.id}-option-${item.id}`;
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', 'false');
                 row.style.cssText = `
                     padding: 10px 14px;
                     border-bottom: 1px solid #f1f5f9;
@@ -490,6 +529,8 @@
             });
 
             dropdownMenu.style.display = 'block';
+            searchInput.setAttribute('aria-expanded', 'true');
+            activeOptionIndex = -1;
         }
 
         // اختيار قضية
@@ -497,6 +538,8 @@
             searchInput.value = `${caseItem.case_number} - ${caseItem.title}`;
             clearBtn.style.display = 'inline-block';
             dropdownMenu.style.display = 'none';
+            searchInput.setAttribute('aria-expanded', 'false');
+            searchInput.removeAttribute('aria-activedescendant');
 
             if (isSelect) {
                 let existingOpt = elem.querySelector(`option[value="${caseItem.id}"]`);
@@ -602,6 +645,31 @@
                 elem.dispatchEvent(new Event('input', { bubbles: true }));
             }
             performSearch(e.target.value);
+        });
+
+        searchInput.addEventListener('keydown', (event) => {
+            const rows = Array.from(dropdownMenu.querySelectorAll('.smart-case-item'));
+            if (event.key === 'Escape') {
+                dropdownMenu.style.display = 'none';
+                searchInput.setAttribute('aria-expanded', 'false');
+                searchInput.removeAttribute('aria-activedescendant');
+                return;
+            }
+            if (!rows.length || dropdownMenu.style.display !== 'block') return;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                activeOptionIndex = (activeOptionIndex + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+                rows.forEach((row, index) => {
+                    const active = index === activeOptionIndex;
+                    row.style.background = active ? '#f0fdf4' : '#ffffff';
+                    row.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                searchInput.setAttribute('aria-activedescendant', rows[activeOptionIndex].id);
+                rows[activeOptionIndex].scrollIntoView({ block: 'nearest' });
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                rows[activeOptionIndex >= 0 ? activeOptionIndex : 0].click();
+            }
         });
 
         searchInput.addEventListener('change', () => {

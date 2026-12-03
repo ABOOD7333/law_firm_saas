@@ -155,7 +155,7 @@ class LawCases(Base):
     consultation_scope: Mapped[Optional[str]] = mapped_column(Text)
     legal_opinion: Mapped[Optional[str]] = mapped_column(Text)
     consultation_client_name: Mapped[Optional[str]] = mapped_column(Text)
-
+    opponent_party_id: Mapped[Optional[int]] = mapped_column(ForeignKey('law_parties.id', ondelete='SET NULL'), index=True)
     law_hearings: Mapped[List['LawHearings']] = relationship('LawHearings', back_populates='law_case')
     law_documents: Mapped[List['LawDocuments']] = relationship('LawDocuments', back_populates='law_case')
     law_pleadings: Mapped[List['LawPleadings']] = relationship('LawPleadings', back_populates='law_case')

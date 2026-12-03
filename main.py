@@ -1903,13 +1903,14 @@ async def add_case(
                 opp_phone = opp_rec.phone
                 opp_id_num = opp_rec.id_number
                 opp_cr = opp_rec.cr_number
+                new_case.opponent_party_id = opp_rec.id
         except Exception:
             pass
 
-    if not opp_name and new_opponent_name and new_opponent_name.strip():
+    if not new_case.opponent_party_id and new_opponent_name and new_opponent_name.strip():
         opp_name = new_opponent_name.strip()
 
-    if opp_name:
+    if opp_name and not new_case.opponent_party_id:
         opp_party = LawParties(
             office_id=office_id,
             name=opp_name,
@@ -1921,7 +1922,9 @@ async def add_case(
             legal_capacity="مدعى عليه"
         )
         db.add(opp_party)
-        db.commit()
+        db.flush()
+        new_case.opponent_party_id = opp_party.id
+    db.commit()
 
     return RedirectResponse(url="/cases", status_code=303)
 

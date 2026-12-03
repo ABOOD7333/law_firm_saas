@@ -89,6 +89,11 @@ async def search_cases_api(
             client_id = c.law_clients[0].id
             client_phone = c.law_clients[0].phone or ""
 
+        opponent = db.query(LawParties).filter(
+            LawParties.id == c.opponent_party_id,
+            LawParties.office_id == office_id,
+            LawParties.is_deleted == 0,
+        ).first() if c.opponent_party_id else None
         results.append({
             "id": c.id,
             "case_number": c.case_number,
@@ -102,7 +107,13 @@ async def search_cases_api(
             "lead_lawyer_name": lawyers_map.get(c.lead_lawyer_id, ""),
             "court_name": getattr(c, 'court_name', None) or "",
             "open_date": c.open_date or "",
-            "estimated_fee": c.estimated_fee or 0.0
+            "estimated_fee": c.estimated_fee or 0.0,
+            "opponent_party_id": opponent.id if opponent else None,
+            "opponent_name": opponent.name if opponent else "",
+            "opponent_type": opponent.party_type if opponent else "",
+            "opponent_id_number": opponent.id_number if opponent else "",
+            "opponent_phone": opponent.phone if opponent else "",
+            "opponent_address": (opponent.national_address or opponent.address or opponent.city or "") if opponent else ""
         })
 
     return JSONResponse({"cases": results})
@@ -136,6 +147,11 @@ async def get_case_details_api(
         client_id = case.law_clients[0].id
 
     lead_lawyer = db.query(AccessProfiles).filter(AccessProfiles.id == case.lead_lawyer_id).first() if case.lead_lawyer_id else None
+    opponent = db.query(LawParties).filter(
+        LawParties.id == case.opponent_party_id,
+        LawParties.office_id == user.office_id,
+        LawParties.is_deleted == 0,
+    ).first() if case.opponent_party_id else None
 
     return JSONResponse({
         "success": True,
@@ -152,7 +168,13 @@ async def get_case_details_api(
             "court_name": getattr(case, 'court_name', None) or "",
             "status_key": case.status_key,
             "open_date": case.open_date or "",
-            "estimated_fee": case.estimated_fee or 0.0
+            "estimated_fee": case.estimated_fee or 0.0,
+            "opponent_party_id": opponent.id if opponent else None,
+            "opponent_name": opponent.name if opponent else "",
+            "opponent_type": opponent.party_type if opponent else "",
+            "opponent_id_number": opponent.id_number if opponent else "",
+            "opponent_phone": opponent.phone or "" if opponent else "",
+            "opponent_address": (opponent.national_address or opponent.address or opponent.city or "") if opponent else ""
         }
     })
 
