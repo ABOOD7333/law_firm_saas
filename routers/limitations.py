@@ -52,6 +52,10 @@ async def limitations_page(request: Request, db: Session = Depends(get_db), user
             is_urgent = False
             if r.status_key == 'مكتمل':
                 completed_count += 1
+            elif r.status_key == 'ملغي':
+                # Cancelled deadlines stay visible in the register, but are
+                # neither active deadlines nor expired/urgent items.
+                pass
             elif days_left is not None and days_left < 0:
                 is_expired = True
                 expired_count += 1
