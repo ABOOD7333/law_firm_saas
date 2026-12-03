@@ -37,7 +37,7 @@ def _load_smtp_config() -> dict:
         "port":     int(os.getenv("SMTP_PORT", "587") or "587"),
         "username": os.getenv("SMTP_USERNAME", "").strip(),
         "password": clean_password,
-        "sender":   os.getenv("SMTP_SENDER", "LawSaaS").strip() or "LawSaaS",
+        "sender":   os.getenv("SMTP_SENDER", "منصة وزيرك").strip() or "منصة وزيرك",
         "use_tls":  str(os.getenv("SMTP_USE_TLS", "true")).lower() in ("true", "1", "yes"),
     }
 
@@ -56,7 +56,7 @@ def send_email(to_email: str, subject: str, html_content: str, sender_name: Opti
         print("[EmailService] ⚠️ لا توجد بيانات SMTP كافية (username/password مفقودة).")
         return False
 
-    display_name = sender_name or config.get("sender") or "LawSaaS"
+    display_name = sender_name or config.get("sender") or "منصة وزيرك"
 
     try:
         msg = MIMEMultipart("alternative")
@@ -136,47 +136,47 @@ def send_otp_email(to_email: str, otp_code: str, purpose: str = "forgot_password
     يرسل رمز OTP عبر البريد الإلكتروني.
     """
     if purpose == "forgot_password":
-        subject = "رمز استعادة كلمة المرور - LawSaaS"
+        subject = "رمز استعادة كلمة المرور - منصة وزيرك"
         body_html = f"""
         <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
             <h2 style="color: #0f172a; text-align: center;">🔐 استعادة كلمة المرور</h2>
             <p style="color: #334155; font-size: 15px;">مرحباً،</p>
-            <p style="color: #334155; font-size: 15px;">تلقينا طلباً لاستعادة كلمة مرور حسابك في <strong>LawSaaS</strong>.</p>
+            <p style="color: #334155; font-size: 15px;">تلقينا طلباً لاستعادة كلمة مرور حسابك في <strong>منصة وزيرك</strong>.</p>
             <div style="background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; padding: 18px; text-align: center; margin: 20px 0;">
                 <span style="font-size: 32px; font-weight: bold; letter-spacing: 10px; color: #1d4ed8; font-family: monospace;">{otp_code}</span>
             </div>
             <p style="color: #64748b; font-size: 13px; text-align: center;">⏰ الرمز صالح لمدة <strong>10 دقائق</strong> فقط.</p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-            <p style="color: #94a3b8; font-size: 12px; text-align: center;">LawSaaS - نظام إدارة مكاتب المحاماة السحابي</p>
+            <p style="color: #94a3b8; font-size: 12px; text-align: center;">منصة وزيرك - نظام إدارة مكاتب المحاماة السحابي</p>
         </div>
         """
     elif purpose == "2fa":
-        subject = "رمز التحقق الثنائي (2FA) - LawSaaS"
+        subject = "رمز التحقق الثنائي (2FA) - منصة وزيرك"
         body_html = f"""
         <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
             <h2 style="color: #0f172a; text-align: center;">🔐 رمز التحقق الثنائي (2FA)</h2>
             <p style="color: #334155; font-size: 15px;">مرحباً،</p>
-            <p style="color: #334155; font-size: 15px;">يرجى استخدام الرمز التالي لتأكيد الدخول إلى حسابك في <strong>LawSaaS</strong>:</p>
+            <p style="color: #334155; font-size: 15px;">يرجى استخدام الرمز التالي لتأكيد الدخول إلى حسابك في <strong>منصة وزيرك</strong>:</p>
             <div style="background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; padding: 18px; text-align: center; margin: 20px 0;">
                 <span style="font-size: 32px; font-weight: bold; letter-spacing: 10px; color: #1d4ed8; font-family: monospace;">{otp_code}</span>
             </div>
             <p style="color: #64748b; font-size: 13px; text-align: center;">⏰ صالح لمدة <strong>10 دقائق</strong> فقط.</p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-            <p style="color: #94a3b8; font-size: 12px; text-align: center;">LawSaaS - نظام إدارة مكاتب المحاماة السحابي</p>
+            <p style="color: #94a3b8; font-size: 12px; text-align: center;">منصة وزيرك - نظام إدارة مكاتب المحاماة السحابي</p>
         </div>
         """
     else:  # register
-        subject = "تأكيد إنشاء حسابك - LawSaaS"
+        subject = "تأكيد إنشاء حسابك - منصة وزيرك"
         body_html = f"""
         <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
-            <h2 style="color: #059669; text-align: center;">🎉 مرحباً بك في LawSaaS</h2>
+            <h2 style="color: #059669; text-align: center;">🎉 مرحباً بك في منصة وزيرك</h2>
             <p style="color: #334155; font-size: 15px;">شكراً لانضمامك! استخدم رمز التحقق التالي لتفعيل بريدك الإلكتروني:</p>
             <div style="background: #f0fdf4; border: 2px dashed #22c55e; border-radius: 12px; padding: 18px; text-align: center; margin: 20px 0;">
                 <span style="font-size: 32px; font-weight: bold; letter-spacing: 10px; color: #15803d; font-family: monospace;">{otp_code}</span>
             </div>
             <p style="color: #64748b; font-size: 13px; text-align: center;">⏰ الرمز صالح لمدة <strong>10 دقائق</strong> فقط.</p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-            <p style="color: #94a3b8; font-size: 12px; text-align: center;">LawSaaS - نظام إدارة مكاتب المحاماة السحابي</p>
+            <p style="color: #94a3b8; font-size: 12px; text-align: center;">منصة وزيرك - نظام إدارة مكاتب المحاماة السحابي</p>
         </div>
         """
 
