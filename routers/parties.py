@@ -352,6 +352,35 @@ async def get_party_details(
 
     can_view_internal = check_user_permission(user, "cases", "edit")
 
+    from core.conflict_checker import perform_conflict_check
+    current_conflict_check = perform_conflict_check(
+        db=db,
+        office_id=office_id,
+        query_name=p.name,
+        id_number=p.id_number,
+        cr_number=p.cr_number,
+        phone=p.phone,
+        target_role=p.role_key or "طرف",
+        exclude_party_id=p.id,
+    )
+    conflict_matches = [
+        {
+            "source": "سجل الموكلين",
+            "name": match.get("name", "") if can_view_internal else "",
+            "role": "موكل",
+            "reasons": match.get("match_reasons", []),
+        }
+        for match in current_conflict_check.get("client_matches", [])
+    ] + [
+        {
+            "source": "سجل الأطراف",
+            "name": match.get("name", ""),
+            "role": match.get("role_key", "طرف"),
+            "reasons": match.get("match_reasons", []),
+        }
+        for match in current_conflict_check.get("party_matches", [])
+    ]
+
     return {
         "id": p.id,
         "name": p.name,
@@ -375,6 +404,8 @@ async def get_party_details(
         "poa_number": p.poa_number or "",
         "poa_date": p.poa_date or "",
         "conflict_status": p.conflict_status or "clear",
+        "current_conflict_status": "conflict_detected" if current_conflict_check.get("has_conflict") else "clear",
+        "conflict_matches": conflict_matches,
         "internal_notes": (p.internal_notes or "") if can_view_internal else "",
         "created_at": p.created_at or ""
     }

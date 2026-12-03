@@ -186,7 +186,7 @@
                     </td>
                     <td style="padding: 14px 16px;">
                         {% if party.conflict_status == 'conflict_detected' %}
-                        <span style="background: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;" title="تنبيه: هذا الطرف مسجل كموكل سابق في المكتب!">
+                        <span style="background: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;" title="يوجد تنبيه محفوظ لفحص التعارض؛ افتح التفاصيل لمراجعة مصدره.">
                             <i class="fa-solid fa-triangle-exclamation"></i> تعارض محتمل
                         </span>
                         {% else %}
@@ -668,6 +668,26 @@
             .then(data => {
                 document.getElementById('view_party_name').textContent = data.name;
                 document.getElementById('view_party_subtitle').textContent = (data.role_key || '') + (data.legal_capacity ? ' (' + data.legal_capacity + ')' : '') + (data.case_number ? ' | القضية: ' + data.case_number : '');
+                const conflictMatches = Array.isArray(data.conflict_matches) ? data.conflict_matches : [];
+                const currentConflict = data.current_conflict_status === 'conflict_detected';
+                const savedConflict = data.conflict_status === 'conflict_detected';
+                const conflictMatchList = conflictMatches.map(match => {
+                    const reasons = Array.isArray(match.reasons) ? match.reasons.join('، ') : '';
+                    const role = match.role ? ` — ${escapeHtml(match.role)}` : '';
+                    const name = match.name ? `: ${escapeHtml(match.name)}` : '';
+                    return `<li><strong>${escapeHtml(match.source || 'سجل')}</strong>${name}${role}${reasons ? `<br><small>سبب المطابقة: ${escapeHtml(reasons)}</small>` : ''}</li>`;
+                }).join('') || '<li>عثر النظام على تطابق، لكن لا تتوفر تفاصيل إضافية لهذا الحساب.</li>';
+                const conflictPanel = currentConflict
+                    ? `<div style="margin-bottom: 18px; background: #fffbeb; border: 1px solid #fcd34d; padding: 12px; border-radius: 8px; color: #854d0e; font-size: 0.88rem;">
+                        <strong><i class="fa-solid fa-triangle-exclamation"></i> عثر الفحص الحالي على سجلات تحتاج مراجعة:</strong>
+                        <ul style="margin: 8px 0 0; padding-inline-start: 22px;">${conflictMatchList}</ul>
+                    </div>`
+                    : (savedConflict
+                        ? `<div style="margin-bottom: 18px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; color: #475569; font-size: 0.88rem;">
+                            <strong><i class="fa-solid fa-circle-info"></i> تنبيه محفوظ من وقت الإضافة:</strong>
+                            لم يعثر الفحص الحالي على سجل مطابق؛ راجع التنبيه المحفوظ قبل اتخاذ أي قرار.
+                        </div>`
+                        : '');
 
                 content.innerHTML = `
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px;">
@@ -703,11 +723,7 @@
                         </div>
                     </div>` : ''}
 
-                    ${data.conflict_status === 'conflict_detected' ? `
-                    <div style="margin-bottom: 18px; background: #fee2e2; border: 1px solid #fecdd3; padding: 12px; border-radius: 8px; color: #991b1b; font-size: 0.88rem;">
-                        <strong><i class="fa-solid fa-triangle-exclamation"></i> تنبيه تعارض مصالح محتمل:</strong>
-                        هذا الطرف يطابق اسم أحد موكلي المكتب في سجلات العملاء. يرجى التحقق من أهليتك للترافع في مواجهته.
-                    </div>` : ''}
+                    ${conflictPanel}
 
                     ${data.internal_notes ? `
                     <div style="margin-bottom: 16px; background: #fffbeb; border: 1px dashed #f59e0b; padding: 12px; border-radius: 8px;">
