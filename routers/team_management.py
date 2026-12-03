@@ -31,10 +31,14 @@ async def team_page(request: Request, db: Session = Depends(get_db), user: Acces
         if office and office.owner_user_id:
             owner = db.query(AccessProfiles).filter(AccessProfiles.id == office.owner_user_id).first()
         members = db.query(AccessProfiles).filter(AccessProfiles.office_id == office_id).all()
+        current_users_count = db.query(AccessProfiles).filter(
+            AccessProfiles.office_id == office_id,
+            AccessProfiles.role != 'موكل'
+        ).count()
         cases = db.query(LawCases).filter(LawCases.office_id == office_id, LawCases.is_deleted == 0).all()
         from core.subscription_tiers import get_office_max_users, can_office_buy_extra_seat
         max_users = get_office_max_users(office)
-        can_add_seat = can_office_buy_extra_seat(office, len(members))
+        can_add_seat = can_office_buy_extra_seat(office, current_users_count)
         members_json = json.dumps([{
             "id": m.id, "name": m.name, "username": m.username or "",
             "phone": m.phone or "", "email": m.email or "",
@@ -47,7 +51,8 @@ async def team_page(request: Request, db: Session = Depends(get_db), user: Acces
         return templates.TemplateResponse(request=request, name="team.html", context={
             "user": user, "active_page": "team", "office": office, "owner": owner,
             "members": members, "cases": cases, "members_json": members_json,
-            "max_users": max_users, "can_add_seat": can_add_seat,
+            "max_users": max_users, "team_user_count": current_users_count,
+            "can_add_seat": can_add_seat,
             "extra_seats": getattr(office, "extra_seats", 0) if office else 0
         })
     except Exception as exc:

@@ -89,7 +89,7 @@
   <div class="meta">
     <span><i class="fa-solid fa-user-tie"></i> المالك: {{ owner.name if owner else '—' }}</span>
     <span><i class="fa-solid fa-at"></i> {{ owner.username if owner else '—' }}</span>
-    <span><i class="fa-solid fa-users"></i> سعة الفريق: {{ members|length }} / {{ max_users }} حساب</span>
+    <span><i class="fa-solid fa-users"></i> سعة الفريق: {{ team_user_count }} / {{ max_users }} مستخدم مكتبي</span>
     {% if extra_seats and extra_seats >= 1 %}
     <span style="color: #10b981;"><i class="fa-solid fa-circle-check"></i> مقعد إضافي مفعّل (+1)</span>
     {% elif can_add_seat %}
