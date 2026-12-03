@@ -90,9 +90,11 @@
         let autoFilledCount = 0;
 
         // 1. اسم الموكل (طرف أول / صاحب التوكيل)
-        const clientNameFields = container.querySelectorAll(
-            '#fName, input[name="client_name"], input[name="principal_name"], #principal_name, #add_client_name, input#fPrincipal, #clientNameInput'
-        );
+        const isTeamMemberForm = container.matches?.('#memberForm') || container.closest?.('#memberForm');
+        const clientNameSelector = isTeamMemberForm
+            ? 'input[name="client_name"], input[name="principal_name"], #principal_name, #add_client_name, input#fPrincipal, #clientNameInput'
+            : '#fName, input[name="client_name"], input[name="principal_name"], #principal_name, #add_client_name, input#fPrincipal, #clientNameInput';
+        const clientNameFields = container.querySelectorAll(clientNameSelector);
         clientNameFields.forEach(f => {
             if (caseData.client_name) {
                 f.value = caseData.client_name;
