@@ -5,6 +5,7 @@
 """
 import os
 import traceback
+from html import escape as html_escape
 from typing import Optional
 from fastapi.responses import HTMLResponse, JSONResponse
 from core.logger import app_logger
@@ -72,7 +73,8 @@ def render_error_page(
     detail: str = "",
     context: str = "",
     can_retry: bool = True,
-    is_superadmin: bool = False
+    is_superadmin: bool = False,
+    retry_url: Optional[str] = None
 ) -> HTMLResponse:
     """
     توليد واجهة HTML احترافية باللغة العربية توضح للمستخدم نوع الخطأ وسببه والحل المقترح.
@@ -82,6 +84,13 @@ def render_error_page(
     display_message = message or catalog["description"]
     icon_class = catalog["icon"]
     color = catalog["color"]
+    retry_open = '<button onclick="window.location.reload()" class="btn-action btn-primary">'
+    retry_close = "</button>"
+    if retry_url:
+        if not retry_url.startswith("/") or retry_url.startswith("//") or "\\" in retry_url:
+            retry_url = "/dashboard"
+        retry_open = f'<a href="{html_escape(retry_url, quote=True)}" class="btn-action btn-primary">'
+        retry_close = "</a>"
 
     # تخصيص الرسالة للمكاتب العادية بدون مصطلحات برمجية
     if not is_superadmin:
@@ -278,9 +287,9 @@ def render_error_page(
         {debug_section}
 
         <div class="error-actions" style="margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-            <button onclick="window.location.reload()" class="btn-action btn-primary">
+            {retry_open}
                 <i class="fa-solid fa-rotate-right"></i> تحديث الصفحة والمحاولة مجدداً
-            </button>
+            {retry_close}
             <button onclick="window.history.back()" class="btn-action btn-secondary">
                 <i class="fa-solid fa-arrow-right"></i> الرجوع للصفحة السابقة
             </button>

@@ -262,22 +262,33 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                     f"| HasToken: {bool(submitted_token)}"
                 )
                 is_html_request = ("text/html" in accept) or ("application/x-www-form-urlencoded" in content_type and "application/json" not in accept)
+                retry_url = "/dashboard"
+                if request.url.path.startswith("/tasks/"):
+                    retry_url = "/tasks"
+                else:
+                    from urllib.parse import urlsplit
+                    referer = urlsplit(request.headers.get("referer", ""))
+                    request_host = request.headers.get("host", "").lower()
+                    if (not referer.netloc or referer.netloc.lower() == request_host) and referer.path.startswith("/") and not referer.path.startswith("//"):
+                        retry_url = referer.path
                 if is_html_request:
-                    return render_error_page(
+                    response = render_error_page(
                         status_code=403,
                         title="تنبيه أمان: انتهاء صلاحية رمز التحقق (CSRF Token)",
                         message="انتهت صلاحية رمز الأمان المؤقت للنموذج أو تم فتح الصفحة في أكثر من نافذة. لحماية بياناتك من الإرسال غير الموثوق، تم إيقاف العملية مؤقتاً.",
                         detail="السبب: رمز الأمان (CSRF) مفقود أو غير متطابق مع جلسة المتصفح. اضغط على الزر أدناه لتحديث الصفحة ثم أعد الإرسال بأمان.",
-                        can_retry=True
+                        can_retry=True,
+                        retry_url=retry_url
                     )
-                return JSONResponse(
-                    {
+                else:
+                    response = JSONResponse({
                         "success": False,
                         "status": 403,
                         "error": "رمز التحقق الأمني (CSRF) مفقود أو غير صالح. يرجى تحديث الصفحة والمحاولة مجدداً."
-                    },
-                    status_code=403
-                )
+                    }, status_code=403)
+                if not request.cookies.get("csrf_token"):
+                    response.set_cookie("csrf_token", csrf_cookie, httponly=False, secure=is_secure, samesite="Lax")
+                return response
 
         response = await call_next(request)
 
@@ -319,10 +330,12 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         return RedirectResponse(url=redirect_url, status_code=exc.status_code)
 
     if "text/html" in accept:
+        retry_url = "/tasks" if exc.status_code == 405 and request.url.path.startswith("/tasks/") else None
         return render_error_page(
             status_code=exc.status_code,
             message=str(exc.detail) if exc.detail else None,
-            detail=f"المسار: {request.url.path}"
+            detail=f"المسار: {request.url.path}",
+            retry_url=retry_url
         )
     return JSONResponse(
         {"success": False, "status": exc.status_code, "error": str(exc.detail)},

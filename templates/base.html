@@ -794,12 +794,15 @@
             const form = e.target;
             if (form && form.tagName === 'FORM' && ['POST', 'PUT', 'DELETE', 'PATCH'].includes((form.method || '').toUpperCase())) {
                 const token = getCookie('csrf_token');
-                if (token && !form.querySelector('input[name="csrf_token"]')) {
-                    const input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = 'csrf_token';
+                if (token) {
+                    let input = form.querySelector('input[name="csrf_token"]');
+                    if (!input) {
+                        input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'csrf_token';
+                        form.appendChild(input);
+                    }
                     input.value = token;
-                    form.appendChild(input);
                 }
             }
         });
@@ -814,19 +817,25 @@
                 const token = getCookie('csrf_token');
                 if (token) {
                     if (config.headers instanceof Headers) {
-                        if (!config.headers.has('X-CSRF-Token')) {
-                            config.headers.set('X-CSRF-Token', token);
-                        }
+                        config.headers.set('X-CSRF-Token', token);
                     } else if (Array.isArray(config.headers)) {
-                        const hasHeader = config.headers.some(h => h[0].toLowerCase() === 'x-csrf-token');
+                        let hasHeader = false;
+                        config.headers = config.headers.map(h => {
+                            if (h[0].toLowerCase() === 'x-csrf-token') {
+                                hasHeader = true;
+                                return [h[0], token];
+                            }
+                            return h;
+                        });
                         if (!hasHeader) {
                             config.headers.push(['X-CSRF-Token', token]);
                         }
                     } else {
                         config.headers = config.headers || {};
-                        if (!config.headers['X-CSRF-Token']) {
-                            config.headers['X-CSRF-Token'] = token;
-                        }
+                        Object.keys(config.headers).forEach(key => {
+                            if (key.toLowerCase() === 'x-csrf-token') delete config.headers[key];
+                        });
+                        config.headers['X-CSRF-Token'] = token;
                     }
                 }
             }
@@ -1038,9 +1047,7 @@
                     input.name = 'csrf_token';
                     form.appendChild(input);
                 }
-                if (!input.value) {
-                    input.value = token;
-                }
+                input.value = token;
             }
         });
     }
@@ -1064,9 +1071,7 @@
                     input.name = 'csrf_token';
                     form.appendChild(input);
                 }
-                if (token && (!input.value || input.value.trim() === '')) {
-                    input.value = token;
-                }
+                if (token) input.value = token;
             }
         }
     }, true);
