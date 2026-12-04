@@ -259,11 +259,10 @@
           <div class="col-md-6">
             <div class="slider-box">
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold small">أيام مجانية إضافية</span>
+                <span class="fw-bold small">أيام مجانية إضافية (كتابة)</span>
                 <span class="slider-badge" id="bonusBadge">+30 يوماً</span>
               </div>
-              <input type="range" id="offerBonusRange" class="form-range" min="0" max="90" step="5" value="30" oninput="syncBonus(this.value)">
-              <input type="hidden" id="offerBonusDays" value="30">
+              <input type="number" id="offerBonusDays" class="form-control pill-input fw-bold" min="0" max="3650" value="30" placeholder="أدخل عدد الأيام (مثال: 30)" oninput="syncBonus(this.value)">
             </div>
           </div>
 
@@ -277,10 +276,11 @@
           </div>
 
           <div class="col-md-6">
-            <div class="form-check form-switch mt-1">
-              <input class="form-check-input" type="checkbox" id="offerFirstPaymentOnly" checked onchange="updateLivePreview()">
-              <label class="form-check-label fw-bold small" for="offerFirstPaymentOnly">أول سداد فقط (للمكاتب الجديدة)</label>
-            </div>
+            <label class="form-label fw-bold small">نطاق المكاتب المستفيدة</label>
+            <select id="offerTargetScope" class="form-select pill-input fw-bold" onchange="updateLivePreview()">
+              <option value="all" selected>يشمل جميع المكاتب (المسجلة والجديدة)</option>
+              <option value="first_only">أول سداد فقط (للمكاتب الجديدة)</option>
+            </select>
           </div>
           <div class="col-md-6">
             <div class="form-check form-switch mt-1">
@@ -398,8 +398,8 @@ function syncDiscount(val) {
 }
 
 function syncBonus(val) {
-  document.getElementById('offerBonusDays').value = val;
-  document.getElementById('bonusBadge').innerText = '+' + val + ' يوماً';
+  const num = Math.max(0, parseInt(val || '0', 10) || 0);
+  document.getElementById('bonusBadge').innerText = '+' + num + ' يوماً';
   updateLivePreview();
 }
 
@@ -411,24 +411,24 @@ function applyPreset(type, btn) {
     document.getElementById('offerTitle').value = 'سدد ولأول مرة — خصم 50% + شهر مجاني';
     document.getElementById('offerDesc').value = 'عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث.';
     document.getElementById('offerDiscountRange').value = 50;
-    document.getElementById('offerBonusRange').value = 30;
-    document.getElementById('offerFirstPaymentOnly').checked = true;
+    document.getElementById('offerBonusDays').value = 30;
+    document.getElementById('offerTargetScope').value = 'first_only';
     syncDiscount(50);
     syncBonus(30);
   } else if (type === 'seasonal') {
     document.getElementById('offerTitle').value = 'عرض لفترة محدودة — خصم 30% على جميع الباقات';
     document.getElementById('offerDesc').value = 'جدد اشتراكك الآن واحصل على خصم فوري 30% على الباقات الثلاث.';
     document.getElementById('offerDiscountRange').value = 30;
-    document.getElementById('offerBonusRange').value = 0;
-    document.getElementById('offerFirstPaymentOnly').checked = false;
+    document.getElementById('offerBonusDays').value = 0;
+    document.getElementById('offerTargetScope').value = 'all';
     syncDiscount(30);
     syncBonus(0);
   } else if (type === 'bonus_month') {
     document.getElementById('offerTitle').value = 'اشترك الآن واحصل على شهر كامل مجاناً';
     document.getElementById('offerDesc').value = 'عند اشتراكك في أي من الباقات الثلاث تحصل على 30 يوماً إضافياً مجاناً فوراً.';
     document.getElementById('offerDiscountRange').value = 0;
-    document.getElementById('offerBonusRange').value = 30;
-    document.getElementById('offerFirstPaymentOnly').checked = false;
+    document.getElementById('offerBonusDays').value = 30;
+    document.getElementById('offerTargetScope').value = 'all';
     syncDiscount(0);
     syncBonus(30);
   }
@@ -479,7 +479,7 @@ async function submitOffer(e) {
     bonus_days: parseInt(document.getElementById('offerBonusDays').value || '0', 10),
     starts_at: document.getElementById('offerStartsAt').value,
     ends_at: document.getElementById('offerEndsAt').value,
-    first_payment_only: document.getElementById('offerFirstPaymentOnly').checked,
+    first_payment_only: document.getElementById('offerTargetScope').value === 'first_only',
     send_emails: document.getElementById('offerSendEmails').checked
   };
 
