@@ -633,7 +633,12 @@
 
 {% block scripts %}
 <script>
-    const csrfToken = "{{ request.cookies.get('csrf_token', '') }}";
+    // اقرأ رمز CSRF من الكوكي عند كل إرسال حتى لا نستخدم نسخة قديمة
+    // احتُفظ بها عند تحميل الصفحة.
+    function getCurrentCsrfToken() {
+        const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
+        return match ? decodeURIComponent(match[1]) : '';
+    }
 
     function closeModal(id) {
         document.getElementById(id).style.display = 'none';
@@ -672,7 +677,7 @@
         const formData = new FormData();
         formData.append('task_id', taskId);
         formData.append('status_key', statusKey);
-        formData.append('csrf_token', csrfToken);
+        formData.append('csrf_token', getCurrentCsrfToken());
 
         try {
             const res = await fetch('/tasks/update_status', {
@@ -692,7 +697,7 @@
         if (!confirm('هل أنت متأكد من حذف هذه المهمة نهائياً؟')) return;
         const formData = new FormData();
         formData.append('task_id', taskId);
-        formData.append('csrf_token', csrfToken);
+        formData.append('csrf_token', getCurrentCsrfToken());
 
         try {
             const res = await fetch('/tasks/delete', {
@@ -833,7 +838,7 @@
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken
+                    'X-CSRF-Token': getCurrentCsrfToken()
                 },
                 body: JSON.stringify({ status_key: newStatus })
             });
