@@ -480,9 +480,10 @@ app.add_middleware(SecurityMonitoringMiddleware)
 async def attach_active_offer_middleware(request: Request, call_next):
     request.state.active_offer = None
     if request.method == "GET" and not request.url.path.startswith(("/static", "/api/", "/favicon")):
+        from database.database import SessionLocal
+        from core.offers import get_active_offer
         db = SessionLocal()
         try:
-            from core.offers import get_active_offer
             request.state.active_offer = get_active_offer(db)
         except Exception:
             request.state.active_offer = None
