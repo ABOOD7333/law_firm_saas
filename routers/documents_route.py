@@ -98,6 +98,7 @@ async def documents_page(
         )
 
         # RBAC: If lawyer and cannot view all cases, filter by their cases
+        accessible_case_ids = None
         if user.role in ['محامي', 'محامٍ'] and getattr(user, 'can_view_all_cases', 1) == 0:
             accessible_case_ids = db.query(LawCases.id).filter(
                 LawCases.office_id == user.office_id,
@@ -175,17 +176,22 @@ async def documents_page(
             for c in cases
         ]
 
-        # Count active vs archived for stats
-        total_active = db.query(LawDocuments).filter(
+        # Count active vs archived using the same visibility boundary as the list.
+        active_count_query = db.query(LawDocuments).filter(
             LawDocuments.office_id == user.office_id,
             LawDocuments.is_deleted == 0,
             or_(LawDocuments.is_archived == 0, LawDocuments.is_archived.is_(None))
-        ).count()
-        total_archived = db.query(LawDocuments).filter(
+        )
+        archived_count_query = db.query(LawDocuments).filter(
             LawDocuments.office_id == user.office_id,
             LawDocuments.is_deleted == 0,
             LawDocuments.is_archived == 1
-        ).count()
+        )
+        if accessible_case_ids is not None:
+            active_count_query = active_count_query.filter(LawDocuments.case_id.in_(accessible_case_ids))
+            archived_count_query = archived_count_query.filter(LawDocuments.case_id.in_(accessible_case_ids))
+        total_active = active_count_query.count()
+        total_archived = archived_count_query.count()
 
         return templates.TemplateResponse(
             request=request,

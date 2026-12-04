@@ -18,6 +18,22 @@ from dependencies import get_current_user, templates, check_user_permission
 router = APIRouter(tags=["Client Profiles & Corporate Relationships (ملفات العملاء والشركات)"])
 
 
+def _visible_clients_query(db: Session, user: AccessProfiles):
+    """Limit lawyer client records to clients linked to their assigned cases."""
+    query = db.query(LawClients).filter(
+        LawClients.office_id == user.office_id,
+        LawClients.is_deleted == 0,
+    )
+    if user.role in {"محامي", "محامٍ"}:
+        assigned_case_ids = db.query(LawCases.id).filter(
+            LawCases.office_id == user.office_id,
+            LawCases.is_deleted == 0,
+            LawCases.lead_lawyer_id == user.id,
+        )
+        query = query.filter(LawClients.case_id.in_(assigned_case_ids))
+    return query
+
+
 def log_client_audit(db: Session, office_id: int, user: AccessProfiles, action: str, client: LawClients, details: str = ""):
     try:
         audit = LawAuditLog(
@@ -46,27 +62,19 @@ async def client_profile_page(
     if not check_user_permission(user, 'clients', 'view'):
         raise HTTPException(status_code=403, detail="غير مصرح لك بعرض ملف العميل")
 
-    client = db.query(LawClients).filter(
-        LawClients.id == client_id,
-        LawClients.office_id == user.office_id,
-        LawClients.is_deleted == 0
-    ).first()
+    client = _visible_clients_query(db, user).filter(LawClients.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
 
     # Subsidiaries / Sister Companies
-    subsidiaries = db.query(LawClients).filter(
+    subsidiaries = _visible_clients_query(db, user).filter(
         LawClients.parent_company_id == client.id,
-        LawClients.office_id == user.office_id,
-        LawClients.is_deleted == 0
     ).all()
 
     # Potential Parent Companies (for linking)
-    parent_candidates = db.query(LawClients).filter(
-        LawClients.office_id == user.office_id,
+    parent_candidates = _visible_clients_query(db, user).filter(
         LawClients.client_type.in_(['company', 'شركة', 'مؤسسة']),
         LawClients.id != client.id,
-        LawClients.is_deleted == 0
     ).all()
 
     # Representatives / Authorized Contacts
@@ -147,11 +155,7 @@ async def add_client_representative(
     if not check_user_permission(user, 'clients', 'edit'):
         raise HTTPException(status_code=403, detail="غير مصرح لك بتعديل بيانات العميل")
 
-    client = db.query(LawClients).filter(
-        LawClients.id == client_id,
-        LawClients.office_id == user.office_id,
-        LawClients.is_deleted == 0
-    ).first()
+    client = _visible_clients_query(db, user).filter(LawClients.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
 
@@ -203,6 +207,9 @@ async def delete_client_representative(
         raise HTTPException(status_code=404, detail="الممثل غير موجود")
 
     client_id = rep.client_id
+    client = _visible_clients_query(db, user).filter(LawClients.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="العميل غير موجود")
     db.delete(rep)
     db.commit()
 
@@ -225,13 +232,17 @@ async def update_corporate_info(
     if not user or not check_user_permission(user, 'clients', 'edit'):
         raise HTTPException(status_code=403, detail="غير مصرح")
 
-    client = db.query(LawClients).filter(
-        LawClients.id == client_id,
-        LawClients.office_id == user.office_id,
-        LawClients.is_deleted == 0
-    ).first()
+    client = _visible_clients_query(db, user).filter(LawClients.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
+
+    if parent_company_id and parent_company_id > 0:
+        parent_company = _visible_clients_query(db, user).filter(
+            LawClients.id == parent_company_id,
+            LawClients.client_type.in_(['company', 'شركة', 'مؤسسة']),
+        ).first()
+        if not parent_company:
+            raise HTTPException(status_code=403, detail="الشركة الأم غير متاحة ضمن القضايا المسندة إليك")
 
     client.cr_number = cr_number.strip() if cr_number else None
     client.tax_number = tax_number.strip() if tax_number else None

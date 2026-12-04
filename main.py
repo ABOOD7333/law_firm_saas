@@ -1482,16 +1482,28 @@ async def clients_page(request: Request, db: Session = Depends(get_db), user: Ac
 
     try:
         office_id = user.office_id
-        clients = db.query(LawClients).filter(
+        is_lawyer = user.role in ['محامي', 'محامٍ']
+        assigned_case_ids = db.query(LawCases.id).filter(
+            LawCases.office_id == office_id,
+            LawCases.is_deleted == 0,
+            LawCases.lead_lawyer_id == user.id
+        )
+        clients_query = db.query(LawClients).filter(
             LawClients.office_id == office_id,
             LawClients.is_deleted == 0
-        ).order_by(LawClients.id.desc()).all()
-
-        # جلب قضايا المكتب لربطها في نافذة إضافة الموكل
-        cases = db.query(LawCases).filter(
+        )
+        cases_query = db.query(LawCases).filter(
             LawCases.office_id == office_id,
             LawCases.is_deleted == 0
-        ).order_by(LawCases.case_number.asc()).all()
+        )
+        if is_lawyer:
+            # A lawyer sees clients only through cases assigned to that lawyer.
+            clients_query = clients_query.filter(LawClients.case_id.in_(assigned_case_ids))
+            cases_query = cases_query.filter(LawCases.lead_lawyer_id == user.id)
+        clients = clients_query.order_by(LawClients.id.desc()).all()
+
+        # جلب قضايا المكتب لربطها في نافذة إضافة الموكل
+        cases = cases_query.order_by(LawCases.case_number.asc()).all()
 
         # إحصائيات الموكلين
         total_clients = len(clients)
@@ -1556,10 +1568,24 @@ async def add_client(
 
     # معالجة القضية المرتبطة
     final_case_number = case_number
+    is_lawyer = user.role in ['محامي', 'محامٍ']
     if case_id:
-        target_case = db.query(LawCases).filter(LawCases.id == case_id, LawCases.office_id == office_id).first()
-        if target_case and not final_case_number:
+        target_case_query = db.query(LawCases).filter(
+            LawCases.id == case_id,
+            LawCases.office_id == office_id,
+            LawCases.is_deleted == 0
+        )
+        if is_lawyer:
+            target_case_query = target_case_query.filter(LawCases.lead_lawyer_id == user.id)
+        target_case = target_case_query.first()
+        if not target_case:
+            raise HTTPException(status_code=403, detail="يمكن ربط الموكل بقضية مسندة إليك فقط")
+        if is_lawyer:
             final_case_number = target_case.case_number
+        elif not final_case_number:
+            final_case_number = target_case.case_number
+    elif is_lawyer:
+        raise HTTPException(status_code=400, detail="اختر قضية مسندة إليك لربط الموكل بها")
 
     # إنشاء اسم مستخدم تلقائي إذا لم يتم تحديده وكان مطلوباً الدخول للبوابة
     if not username or not username.strip():
@@ -1662,8 +1688,31 @@ async def edit_client(
         raise HTTPException(status_code=403, detail="الحساب غير مرتبط بمكتب")
     office_id = user.office_id
 
-    client = db.query(LawClients).filter(LawClients.id == client_id, LawClients.office_id == office_id).first()
+    client_query = db.query(LawClients).filter(
+        LawClients.id == client_id,
+        LawClients.office_id == office_id,
+        LawClients.is_deleted == 0
+    )
+    is_lawyer = user.role in ['محامي', 'محامٍ']
+    if is_lawyer:
+        assigned_case_ids = db.query(LawCases.id).filter(
+            LawCases.office_id == office_id,
+            LawCases.is_deleted == 0,
+            LawCases.lead_lawyer_id == user.id
+        )
+        client_query = client_query.filter(LawClients.case_id.in_(assigned_case_ids))
+    client = client_query.first()
     if client:
+        if case_id:
+            target_case_query = db.query(LawCases).filter(
+                LawCases.id == case_id,
+                LawCases.office_id == office_id,
+                LawCases.is_deleted == 0
+            )
+            if is_lawyer:
+                target_case_query = target_case_query.filter(LawCases.lead_lawyer_id == user.id)
+            if not target_case_query.first():
+                raise HTTPException(status_code=403, detail="يمكن ربط الموكل بقضية مسندة إليك فقط")
         client.name = name.strip()
         client.client_type = client_type
         if case_id:
@@ -1712,7 +1761,19 @@ async def delete_client(
         raise HTTPException(status_code=403, detail="غير مصرح لك بحذف موكل")
     office_id = user.office_id
 
-    client = db.query(LawClients).filter(LawClients.id == client_id, LawClients.office_id == office_id).first()
+    client_query = db.query(LawClients).filter(
+        LawClients.id == client_id,
+        LawClients.office_id == office_id,
+        LawClients.is_deleted == 0
+    )
+    if user.role in ['محامي', 'محامٍ']:
+        assigned_case_ids = db.query(LawCases.id).filter(
+            LawCases.office_id == office_id,
+            LawCases.is_deleted == 0,
+            LawCases.lead_lawyer_id == user.id
+        )
+        client_query = client_query.filter(LawClients.case_id.in_(assigned_case_ids))
+    client = client_query.first()
     if client:
         client.is_deleted = 1
         if client.user_id:
@@ -2132,7 +2193,7 @@ async def case_details_page(case_id: int, request: Request, db: Session = Depend
             LawParties.role_key.in_(['خصم', 'defendant', 'الخصم', 'الطرف المقابل', 'opponent']),
         ).order_by(LawParties.name.asc()).all()
 
-        lawyers = db.query(AccessProfiles).filter(AccessProfiles.role.in_(['محامٍ', 'مدير', 'مدير المكتب']), AccessProfiles.office_id == office_id).all()
+        lawyers = db.query(AccessProfiles).filter(AccessProfiles.role.in_(['محامي', 'محامٍ', 'مدير', 'مدير المكتب']), AccessProfiles.office_id == office_id).all()
 
         documents = db.query(LawDocuments).filter(LawDocuments.case_id == case_id).order_by(LawDocuments.created_at.desc()).all()
 

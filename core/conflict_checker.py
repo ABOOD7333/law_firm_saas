@@ -48,6 +48,15 @@ def perform_conflict_check(
     norm_name = normalize_arabic(cleaned_name)
     cleaned_id = (id_number or "").strip()
     cleaned_cr = (cr_number or "").strip()
+    # A registry field may contain an explicit not-applicable marker for an
+    # individual. Such labels are not registry identifiers and must not be
+    # compared across unrelated parties as though they were unique numbers.
+    if re.fullmatch(
+        r"(?:غير\s+منطبق(?:\s*[-–—:]\s*فرد)?|لا\s+ينطبق|n/?a|not\s+applicable)",
+        cleaned_cr,
+        flags=re.IGNORECASE,
+    ):
+        cleaned_cr = ""
     cleaned_phone = (phone or "").strip()
 
     # If completely empty, return clear
