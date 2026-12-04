@@ -3992,6 +3992,15 @@ async def edit_task(
     office_id = user.office_id
     task = db.query(LawTasks).filter(LawTasks.id == task_id, LawTasks.office_id == office_id, LawTasks.is_deleted == 0).first()
     if task:
+        is_task_manager = user.role in {"مدير", "مدير المكتب", "مدير مكتب", "صاحب المكتب", "صاحب مكتب", "مدير النظام", "admin", "owner"} or getattr(user, "is_superadmin", 0) == 1
+        if not is_task_manager and task.assignee_user_id != user.id:
+            raise HTTPException(status_code=404, detail="المهمة غير موجودة")
+
+        requested_case_id = case_id if case_id and case_id > 0 else None
+        requested_assignee_id = assignee_user_id if assignee_user_id and assignee_user_id > 0 else None
+        if not is_task_manager and (requested_case_id != task.case_id or requested_assignee_id != task.assignee_user_id):
+            raise HTTPException(status_code=403, detail="لا يمكنك تغيير القضية المرتبطة أو تكليف المهمة")
+
         from datetime import datetime as _dt
         if task.case_id and not user_can_access_case(db, user, task.case_id):
             raise HTTPException(status_code=403, detail="غير مصرح بالوصول إلى القضية")
@@ -4036,6 +4045,11 @@ async def update_task_status(
     office_id = user.office_id
     task = db.query(LawTasks).filter(LawTasks.id == task_id, LawTasks.office_id == office_id, LawTasks.is_deleted == 0).first()
     if task:
+        is_task_manager = user.role in {"مدير", "مدير المكتب", "مدير مكتب", "صاحب المكتب", "صاحب مكتب", "مدير النظام", "admin", "owner"} or getattr(user, "is_superadmin", 0) == 1
+        if not is_task_manager and task.assignee_user_id != user.id:
+            raise HTTPException(status_code=404, detail="المهمة غير موجودة")
+        if status_key not in {"pending", "in_progress", "under_review", "completed"}:
+            raise HTTPException(status_code=400, detail="حالة المهمة غير صالحة")
         from datetime import datetime as _dt
         task.status_key = status_key
         if status_key == 'completed':
@@ -4083,6 +4097,9 @@ async def convert_task_to_timesheet(
     if not task or not task.case_id:
         raise HTTPException(status_code=400, detail="المهمة غير مرتبطة بقضية محددة لتحويلها إلى سجل أتعاب")
     require_user_permission(user, "tasks", "edit")
+    is_task_manager = user.role in {"مدير", "مدير المكتب", "مدير مكتب", "صاحب المكتب", "صاحب مكتب", "مدير النظام", "admin", "owner"} or getattr(user, "is_superadmin", 0) == 1
+    if not is_task_manager:
+        raise HTTPException(status_code=403, detail="تحويل المهام إلى سجل الأتعاب متاح للإدارة فقط")
     if not user_can_access_case(db, user, task.case_id):
         raise HTTPException(status_code=403, detail="غير مصرح بالوصول إلى القضية")
 
