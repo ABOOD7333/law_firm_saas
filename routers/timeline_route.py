@@ -282,6 +282,7 @@ async def timeline_page(
                 "selected_case_id": case_id,
                 "event_type": event_type or 'all',
                 "q": q or '',
+                "events": events,
                 "hearings": hearings,
                 "tasks": tasks,
                 "judgments": judgments,
