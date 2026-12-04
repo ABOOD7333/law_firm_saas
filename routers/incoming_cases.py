@@ -333,17 +333,22 @@ async def incoming_cases_section_view(
 
     cfg = SECTION_CONFIG[section_key]
 
-    # جلب المحامين في المكتب
-    lawyers = (
-        db.query(AccessProfiles)
-        .filter(
-            AccessProfiles.office_id == user.office_id,
-            AccessProfiles.is_active == 1,
-            AccessProfiles.is_deleted == 0,
+    # المحامي يرى نفسه مسؤولاً تلقائياً؛ المدير يستطيع الاختيار من محامي المكتب.
+    is_lawyer = user.role in {"محامي", "محامٍ"}
+    if is_lawyer:
+        lawyers = [user]
+    else:
+        lawyers = (
+            db.query(AccessProfiles)
+            .filter(
+                AccessProfiles.office_id == user.office_id,
+                AccessProfiles.role.in_(["محامي", "محامٍ"]),
+                AccessProfiles.is_active == 1,
+                AccessProfiles.is_deleted == 0,
+            )
+            .order_by(AccessProfiles.name.asc())
+            .all()
         )
-        .order_by(AccessProfiles.name.asc())
-        .all()
-    )
 
     # جلب الموكلين لربطهم في النموذج
     clients = (
@@ -422,6 +427,7 @@ async def incoming_cases_section_view(
             "records": records,
             "clients": clients,
             "lawyers": lawyers,
+            "is_lawyer": is_lawyer,
             "cases": cases,
             "total_records": total_records,
             "current_page": page,
@@ -626,6 +632,23 @@ async def create_incoming_case(
     section_key = section_key.replace("-", "_")
     if section_key not in SECTION_CONFIG:
         raise HTTPException(status_code=400, detail="القسم غير صالح")
+
+    is_lawyer = user.role in {"محامي", "محامٍ"}
+    if is_lawyer:
+        # إسناد الطلب للمحامي الحالي دائماً، مهما كانت قيمة النموذج المرسلة.
+        assigned_lawyer_id = user.id
+    else:
+        if not assigned_lawyer_id or assigned_lawyer_id <= 0:
+            raise HTTPException(status_code=400, detail="اختر المحامي المختص بالقضية")
+        selected_lawyer = db.query(AccessProfiles.id).filter(
+            AccessProfiles.id == assigned_lawyer_id,
+            AccessProfiles.office_id == user.office_id,
+            AccessProfiles.role.in_(["محامي", "محامٍ"]),
+            AccessProfiles.is_active == 1,
+            AccessProfiles.is_deleted == 0,
+        ).first()
+        if not selected_lawyer:
+            raise HTTPException(status_code=400, detail="المحامي المختار غير نشط أو لا يتبع هذا المكتب")
 
     # لا تسمح بربط سجل وارد بقضية خارج نطاق المستخدم حتى لو أُرسل رقمها يدوياً.
     if case_id and case_id > 0 and not user_can_access_case(db, user, case_id):
@@ -1017,6 +1040,18 @@ async def update_incoming_case(
     if not item:
         raise HTTPException(status_code=404, detail="الملف الوارد غير موجود")
 
+    is_lawyer = user.role in {"محامي", "محامٍ"}
+    if assigned_lawyer_id is not None and not is_lawyer and assigned_lawyer_id > 0:
+        selected_lawyer = db.query(AccessProfiles.id).filter(
+            AccessProfiles.id == assigned_lawyer_id,
+            AccessProfiles.office_id == user.office_id,
+            AccessProfiles.role.in_(["محامي", "محامٍ"]),
+            AccessProfiles.is_active == 1,
+            AccessProfiles.is_deleted == 0,
+        ).first()
+        if not selected_lawyer:
+            return JSONResponse({"ok": False, "error": "المحامي المختار غير نشط أو لا يتبع هذا المكتب"}, status_code=400)
+
     item.status_key = status_key
     item.subject_description = subject_description
     item.notes = notes
@@ -1028,7 +1063,7 @@ async def update_incoming_case(
         if cl:
             item.client_name = cl.name
 
-    if assigned_lawyer_id is not None:
+    if assigned_lawyer_id is not None and not is_lawyer:
         item.assigned_lawyer_id = assigned_lawyer_id if assigned_lawyer_id > 0 else None
 
     if case_subject:

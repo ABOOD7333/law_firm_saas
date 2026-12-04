@@ -713,12 +713,17 @@ input[type="date"].custom-input {
                     <div class="form-grid-1" style="margin-bottom: 14px;">
                         <div class="custom-form-group">
                             <label class="custom-label">المحامي المختص للقضية <span style="color: #e11d48;">*</span></label>
+                            {% if is_lawyer %}
+                            <input type="hidden" name="assigned_lawyer_id" value="{{ user.id }}">
+                            <input type="text" class="custom-input" value="{{ user.name or user.username }}" readonly aria-readonly="true" title="يُسند الملف تلقائياً إلى حسابك كمحامٍ">
+                            {% else %}
                             <select name="assigned_lawyer_id" class="custom-select" required>
                                 <option value="">-- اختر المحامي المسؤول بالمكتب --</option>
                                 {% for l in lawyers %}
                                 <option value="{{ l.id }}">{{ l.name }}</option>
                                 {% endfor %}
                             </select>
+                            {% endif %}
                         </div>
                     </div>
 
@@ -1750,7 +1755,7 @@ function openIncomingCreateModal() {
     document.getElementById('incomingCreateModal').classList.add('active');
     setTimeout(() => {
         const firstInput = document.querySelector('#incomingCreateForm select[name="assigned_lawyer_id"]');
-        if (firstInput) firstInput.focus();
+        if (firstInput && !firstInput.disabled) firstInput.focus();
     }, 100);
 }
 
