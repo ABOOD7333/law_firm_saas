@@ -89,7 +89,7 @@ async def notes_page(
 
         # KPIs
         total_notes = len(all_office_notes)
-        phone_calls_count = sum(1 for n in all_office_notes if n.communication_channel in ['phone_call', 'مكالمة هاتفية', 'مكالمة واردة', 'مكالمة صادرة'])
+        phone_calls_count = sum(1 for n in all_office_notes if n.communication_channel in ['phone_call', 'phone_call_in', 'phone_call_out', 'مكالمة هاتفية', 'مكالمة واردة', 'مكالمة صادرة'])
         meetings_count = sum(1 for n in all_office_notes if n.communication_channel in ['client_meeting', 'اجتماع', 'لقاء'])
         total_minutes = sum(n.call_duration_minutes or 0 for n in all_office_notes)
         pinned_count = sum(1 for n in all_office_notes if n.is_pinned == 1)
