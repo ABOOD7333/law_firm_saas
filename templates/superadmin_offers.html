@@ -1,174 +1,475 @@
 {% extends "base.html" %}
-{% block title %}العروض والخصومات الترويجية | إدارة المنصة{% endblock %}
+{% block title %}العروض والخصومات الترويجية | منصة وزيرك{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-3" dir="rtl" style="font-family: 'Cairo', sans-serif;">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+<style>
+  .offers-shell { font-family: 'Cairo', sans-serif; color: #0f172a; }
+  .offers-hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #334155 100%);
+    border-radius: 20px;
+    padding: 24px 28px;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    margin-bottom: 22px;
+  }
+  .btn-gold-exec {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #0f172a;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 20px;
+    font-weight: 800;
+    font-size: 0.92rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease;
+  }
+  .btn-gold-exec:hover { transform: translateY(-1px); color: #0f172a; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+  .kpi-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+  .builder-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 992px) {
+    .builder-grid { grid-template-columns: 1fr; }
+  }
+  .exec-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 22px 24px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  }
+  .preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .preset-chip {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .preset-chip:hover, .preset-chip.active {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+  }
+  .pill-input {
+    border-radius: 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 10px 14px !important;
+    font-size: 0.92rem !important;
+    background: #f8fafc !important;
+  }
+  .pill-input:focus {
+    background: #ffffff !important;
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15) !important;
+  }
+  .slider-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .slider-badge {
+    background: #0f172a;
+    color: #fbbf24;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.84rem;
+  }
+  .preview-panel {
+    background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 100%);
+    color: #ffffff;
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .preview-box {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .offers-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+  }
+  .offer-item-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .offer-item-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.09);
+  }
+</style>
+
+{% set active_count = offers | selectattr('is_active', 'equalto', 1) | list | length %}
+{% set total_sent = offers | sum(attribute='emails_sent_count') %}
+{% set total_redeemed = offers | sum(attribute='redemptions_count') %}
+
+<div class="container-fluid py-3 offers-shell" dir="rtl">
+  <!-- Hero Header -->
+  <div class="offers-hero">
     <div>
-      <h2 class="fw-bold mb-1" style="color: #0f172a;">
-        <i class="fa-solid fa-tags text-warning ms-2"></i>إدارة العروض والخصومات الترويجية
-      </h2>
-      <p class="text-muted mb-0" style="font-size: 0.92rem;">
-        أنشئ عروضاً على الباقات الثلاث (نسبة خصم + أيام مجانية)، وتصل إشعاراتها بالبريد إلى <strong>{{ owner_emails_count }}</strong> من منشئي ومديري المكاتب فقط.
+      <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 800; margin-bottom: 8px;">
+        <i class="fa-solid fa-crown"></i> إدارة المنصة • الباقات الثلاث
+      </div>
+      <h2 class="fw-bold mb-1" style="font-size: 1.55rem;">العروض والخصومات الترويجية</h2>
+      <p class="mb-0" style="color: #cbd5e1; font-size: 0.9rem;">
+        صمّم عروض الخصم والأيام المجانية بمرونة كاملة، وتُرسل إشعاراتها تلقائياً إلى <strong>{{ owner_emails_count }}</strong> من منشئي ومديري المكاتب فقط.
       </p>
     </div>
-    <a href="/superadmin" class="btn btn-outline-secondary fw-bold">
-      <i class="fa-solid fa-arrow-right ms-1"></i>العودة لإدارة المنصة
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="/superadmin" class="btn btn-outline-light fw-bold" style="border-radius: 12px;">
+        <i class="fa-solid fa-arrow-right ms-1"></i> لوحة المنصة
+      </a>
+      <button type="button" class="btn-gold-exec" onclick="document.getElementById('offerTitle').focus()">
+        <i class="fa-solid fa-plus"></i> إنشاء عرض جديد
+      </button>
+    </div>
   </div>
 
-  <!-- Create Offer Card -->
-  <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
-    <div class="card-header bg-white border-bottom py-3">
-      <h5 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-plus-circle ms-1"></i>إضافة عرض ترويجي جديد</h5>
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-icon" style="background: #dcfce7; color: #15803d;"><i class="fa-solid fa-tags"></i></div>
+      <div>
+        <div class="text-muted small fw-bold">العروض النشطة حالياً</div>
+        <div class="fs-4 fw-bold">{{ active_count }} <span class="fs-6 text-muted fw-normal">/ {{ offers|length }}</span></div>
+      </div>
     </div>
-    <div class="card-body p-4">
+    <div class="kpi-card">
+      <div class="kpi-icon" style="background: #fef3c7; color: #b45309;"><i class="fa-solid fa-envelope-open-text"></i></div>
+      <div>
+        <div class="text-muted small fw-bold">منشئو المكاتب المبلّغون</div>
+        <div class="fs-4 fw-bold">{{ owner_emails_count }} <span class="fs-6 text-muted fw-normal">({{ total_sent }} رسالة)</span></div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon" style="background: #e0e7ff; color: #4338ca;"><i class="fa-solid fa-award"></i></div>
+      <div>
+        <div class="text-muted small fw-bold">إجمالي المستفيدين</div>
+        <div class="fs-4 fw-bold">{{ total_redeemed }} <span class="fs-6 text-muted fw-normal">مكتب</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Split Builder + Live Preview -->
+  <div class="builder-grid">
+    <!-- Builder -->
+    <div class="exec-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h5 class="fw-bold mb-0"><i class="fa-solid fa-wand-magic-sparkles text-warning ms-1"></i>مُنشئ العرض الذكي</h5>
+        <span class="badge text-bg-light border">يشمل: المستقل • الاحترافي • الشركات</span>
+      </div>
+
+      <div class="small text-muted fw-bold mb-2">قوالب سريعة جاهزة:</div>
+      <div class="preset-chips">
+        <button type="button" class="preset-chip active" onclick="applyPreset('first_pay', this)">🎁 سدد ولأول مرة (50% + شهر مجاني)</button>
+        <button type="button" class="preset-chip" onclick="applyPreset('seasonal', this)">⚡ خصم موسمي (30%)</button>
+        <button type="button" class="preset-chip" onclick="applyPreset('bonus_month', this)">📅 شهر مجاني إضافي (30 يوماً)</button>
+      </div>
+
       <form id="offerForm" onsubmit="submitOffer(event)">
         <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label fw-bold">عنوان العرض <span class="text-danger">*</span></label>
-            <input type="text" id="offerTitle" class="form-control" required placeholder="مثال: سدد ولأول مرة — خصم 50% + شهر مجاني">
+          <div class="col-md-7">
+            <label class="form-label fw-bold small">عنوان العرض <span class="text-danger">*</span></label>
+            <input type="text" id="offerTitle" class="form-control pill-input" required value="سدد ولأول مرة — خصم 50% + شهر مجاني" oninput="updateLivePreview()">
           </div>
-          <div class="col-md-6">
-            <label class="form-label fw-bold">نص الزر الترويجي (يظهر أعلى واجهة المحامي)</label>
-            <input type="text" id="offerCta" class="form-control" value="جدد اشتراكك" placeholder="جدد اشتراكك">
+          <div class="col-md-5">
+            <label class="form-label fw-bold small">نص الزر (أعلى واجهة المحامي)</label>
+            <input type="text" id="offerCta" class="form-control pill-input" value="جدد اشتراكك" oninput="updateLivePreview()">
           </div>
           <div class="col-12">
-            <label class="form-label fw-bold">النص الترويجي الكامل (يظهر في الصفحة الترويجية والبريد الإلكتروني) <span class="text-danger">*</span></label>
-            <textarea id="offerDesc" class="form-control" rows="2" required placeholder="مثال: سدد ولأول مرة! عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث."></textarea>
+            <label class="form-label fw-bold small">النص الترويجي (الصفحة الترويجية والبريد) <span class="text-danger">*</span></label>
+            <textarea id="offerDesc" class="form-control pill-input" rows="2" required oninput="updateLivePreview()">عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث.</textarea>
           </div>
-          <div class="col-md-3">
-            <label class="form-label fw-bold">نسبة الخصم (%)</label>
-            <input type="number" id="offerDiscount" class="form-control" min="0" max="95" value="50">
+
+          <div class="col-md-6">
+            <div class="slider-box">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">نسبة الخصم (%)</span>
+                <span class="slider-badge" id="discountBadge">50%</span>
+              </div>
+              <input type="range" id="offerDiscountRange" class="form-range" min="0" max="90" step="5" value="50" oninput="syncDiscount(this.value)">
+              <input type="hidden" id="offerDiscount" value="50">
+            </div>
           </div>
-          <div class="col-md-3">
-            <label class="form-label fw-bold">أيام مجانية إضافية (مثال: 30 = شهر)</label>
-            <input type="number" id="offerBonusDays" class="form-control" min="0" max="365" value="30">
+
+          <div class="col-md-6">
+            <div class="slider-box">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">أيام مجانية إضافية</span>
+                <span class="slider-badge" id="bonusBadge">+30 يوماً</span>
+              </div>
+              <input type="range" id="offerBonusRange" class="form-range" min="0" max="90" step="5" value="30" oninput="syncBonus(this.value)">
+              <input type="hidden" id="offerBonusDays" value="30">
+            </div>
           </div>
-          <div class="col-md-3">
-            <label class="form-label fw-bold">تاريخ البداية (اختياري)</label>
-            <input type="date" id="offerStartsAt" class="form-control">
-          </div>
-          <div class="col-md-3">
-            <label class="form-label fw-bold">تاريخ الانتهاء (اختياري)</label>
-            <input type="date" id="offerEndsAt" class="form-control">
+
+          <div class="col-md-6">
+            <label class="form-label fw-bold small">تاريخ البداية (اختياري)</label>
+            <input type="date" id="offerStartsAt" class="form-control pill-input">
           </div>
           <div class="col-md-6">
-            <div class="form-check form-switch mt-2">
-              <input class="form-check-input" type="checkbox" id="offerFirstPaymentOnly" checked>
-              <label class="form-check-label fw-bold" for="offerFirstPaymentOnly">
-                تطبيق العرض على أول سداد فقط (للمكاتب التي لم تسدد من قبل)
-              </label>
+            <label class="form-label fw-bold small">تاريخ الانتهاء (اختياري)</label>
+            <input type="date" id="offerEndsAt" class="form-control pill-input">
+          </div>
+
+          <div class="col-md-6">
+            <div class="form-check form-switch mt-1">
+              <input class="form-check-input" type="checkbox" id="offerFirstPaymentOnly" checked onchange="updateLivePreview()">
+              <label class="form-check-label fw-bold small" for="offerFirstPaymentOnly">أول سداد فقط (للمكاتب الجديدة)</label>
             </div>
           </div>
           <div class="col-md-6">
-            <div class="form-check form-switch mt-2">
+            <div class="form-check form-switch mt-1">
               <input class="form-check-input" type="checkbox" id="offerSendEmails" checked>
-              <label class="form-check-label fw-bold text-success" for="offerSendEmails">
-                إرسال إشعار بريدي تلقائي لمنشئي ومديري المكاتب فقط ({{ owner_emails_count }} بريد)
-              </label>
+              <label class="form-check-label fw-bold small text-success" for="offerSendEmails">إرسال إيميل لمنشئي المكاتب ({{ owner_emails_count }})</label>
             </div>
           </div>
         </div>
-        <div class="mt-4 d-flex align-items-center gap-3">
-          <button type="submit" id="saveOfferBtn" class="btn btn-primary px-4 py-2 fw-bold">
-            <i class="fa-solid fa-paper-plane ms-1"></i>حفظ وتفعيل العرض الآن
+
+        <div class="mt-4 d-flex align-items-center gap-3 flex-wrap">
+          <button type="submit" id="saveOfferBtn" class="btn-gold-exec">
+            <i class="fa-solid fa-paper-plane"></i> إطلاق وتفعيل العرض الآن
           </button>
-          <span id="offerFormMsg" class="fw-bold"></span>
+          <span id="offerFormMsg" class="fw-bold small"></span>
         </div>
       </form>
     </div>
+
+    <!-- Live Preview -->
+    <div class="preview-panel">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="fw-bold" style="color: #fbbf24;"><i class="fa-solid fa-eye ms-1"></i>معاينة مباشرة</span>
+        <span class="badge" style="background: rgba(255,255,255,0.12); color: #e2e8f0;">كما يظهر للمحامي</span>
+      </div>
+
+      <div class="preview-box">
+        <div class="small mb-2" style="color: #94a3b8;">1. الشريط العلوي داخل واجهة المحامي:</div>
+        <div style="background: linear-gradient(90deg, #1e1b4b, #312e81 60%, #b45309); padding: 10px 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div style="font-size: 0.8rem; font-weight: 700;">
+            <span style="background: #fbbf24; color: #0f172a; padding: 2px 8px; border-radius: 999px; font-weight: 900; margin-left: 6px;" id="prevBadge">🎁 خصم 50% • +30 يوماً</span>
+            <span id="prevTitle">سدد ولأول مرة — خصم 50% + شهر مجاني</span>
+          </div>
+          <span style="background: #fbbf24; color: #0f172a; padding: 4px 10px; border-radius: 6px; font-weight: 900; font-size: 0.76rem;" id="prevCta">جدد اشتراكك</span>
+        </div>
+      </div>
+
+      <div class="preview-box">
+        <div class="small mb-2" style="color: #94a3b8;">2. الصفحة الترويجية:</div>
+        <div style="font-size: 0.82rem; font-weight: 800; color: #fbbf24; margin-bottom: 4px;">🎁 جدد اشتراكك الآن واحصل على الخصم</div>
+        <div style="font-size: 0.84rem; color: #e2e8f0; line-height: 1.6;" id="prevDesc">عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث.</div>
+      </div>
+
+      <div class="preview-box">
+        <div class="small mb-2" style="color: #94a3b8;">3. مثال السعر على باقة المكتب الاحترافي ($49.99):</div>
+        <div class="d-flex align-items-baseline gap-2 flex-wrap">
+          <span id="prevOrigPrice" style="text-decoration: line-through; color: #94a3b8; font-weight: 700;">$49.99</span>
+          <span id="prevNewPrice" style="font-size: 1.4rem; font-weight: 900; color: #34d399;">$25.00</span>
+          <span id="prevBonusTag" class="badge bg-warning text-dark fw-bold">+30 يوماً مجاناً</span>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <!-- Offers List -->
-  <div class="card border-0 shadow-sm" style="border-radius: 16px;">
-    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-      <h5 class="mb-0 fw-bold"><i class="fa-solid fa-list-check ms-1 text-secondary"></i>العروض المسجلة ({{ offers|length }})</h5>
-      <span class="badge text-bg-light border">يشمل الباقات الثلاث: المحامي المستقل • المكتب الاحترافي • الشركات</span>
+  <!-- Offers Cards Grid -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0"><i class="fa-solid fa-layer-group text-primary ms-1"></i>العروض الحالية ({{ offers|length }})</h5>
+  </div>
+
+  <div class="offers-cards-grid">
+    {% for o in offers %}
+    <div class="offer-item-card">
+      <div>
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <span class="badge {{ 'bg-success' if o.is_active else 'bg-secondary' }}" style="border-radius: 999px; padding: 5px 12px;">
+            {{ '● نشط الآن' if o.is_active else '○ متوقف' }}
+          </span>
+          <span class="badge {{ 'bg-warning text-dark' if o.first_payment_only else 'bg-light text-dark border' }}" style="border-radius: 999px;">
+            {{ 'أول سداد فقط' if o.first_payment_only else 'لجميع المكاتب' }}
+          </span>
+        </div>
+
+        <h6 class="fw-bold mb-1" style="color: #0f172a;">{{ o.title }}</h6>
+        <p class="text-muted small mb-3" style="line-height: 1.6;">{{ o.description }}</p>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% if o.discount_percent > 0 %}
+          <span class="badge" style="background: #dcfce7; color: #166534; font-size: 0.8rem;">خصم {{ o.discount_percent }}%</span>
+          {% endif %}
+          {% if o.bonus_days > 0 %}
+          <span class="badge" style="background: #fef3c7; color: #92400e; font-size: 0.8rem;">+ {{ o.bonus_days }} يوماً مجاناً</span>
+          {% endif %}
+        </div>
+
+        <div class="d-flex justify-content-between text-muted small border-top pt-2">
+          <span>📅 {{ o.starts_at or 'الآن' }} ← {{ o.ends_at or 'مفتوح' }}</span>
+          <span>📧 {{ o.emails_sent_count }} • ✅ {{ o.redemptions_count }}</span>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 pt-2 border-top">
+        <button type="button" class="btn btn-sm flex-grow-1 fw-bold {{ 'btn-outline-secondary' if o.is_active else 'btn-outline-success' }}" onclick="toggleOffer({{ o.id }})">
+          {{ 'إيقاف العرض' if o.is_active else 'تفعيل العرض' }}
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="resendOffer({{ o.id }})" title="إرسال بالبريد لمنشئي المكاتب">
+          <i class="fa-solid fa-envelope ms-1"></i>إرسال
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOffer({{ o.id }})" title="حذف">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
     </div>
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>العرض</th>
-            <th>الخصم / المدة</th>
-            <th>الشرط</th>
-            <th>الصلاحية</th>
-            <th>الإحصائيات</th>
-            <th>الحالة</th>
-            <th>إجراءات</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for o in offers %}
-          <tr>
-            <td>
-              <div class="fw-bold text-dark">{{ o.title }}</div>
-              <small class="text-muted d-block" style="max-width: 340px;">{{ o.description }}</small>
-            </td>
-            <td>
-              {% if o.discount_percent > 0 %}
-              <span class="badge bg-success mb-1">خصم {{ o.discount_percent }}%</span>
-              {% endif %}
-              {% if o.bonus_days > 0 %}
-              <span class="badge bg-info text-dark mb-1">+ {{ o.bonus_days }} يوماً مجاناً</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if o.first_payment_only %}
-              <span class="badge bg-warning text-dark">أول سداد فقط</span>
-              {% else %}
-              <span class="badge bg-secondary">كل المكاتب</span>
-              {% endif %}
-            </td>
-            <td style="font-size: 0.85rem;">
-              <div>من: {{ o.starts_at or 'الآن' }}</div>
-              <div>إلى: {{ o.ends_at or 'مفتوح' }}</div>
-            </td>
-            <td style="font-size: 0.85rem;">
-              <div>📧 مُرسل: <strong>{{ o.emails_sent_count }}</strong></div>
-              <div>✅ مستفيد: <strong>{{ o.redemptions_count }}</strong></div>
-            </td>
-            <td>
-              {% if o.is_active %}
-              <span class="badge bg-success">نشط</span>
-              {% else %}
-              <span class="badge bg-secondary">متوقف</span>
-              {% endif %}
-            </td>
-            <td>
-              <div class="d-flex gap-1 flex-wrap">
-                <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleOffer({{ o.id }})">
-                  {{ 'إيقاف' if o.is_active else 'تفعيل' }}
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-success" onclick="resendOffer({{ o.id }})" title="إرسال البريد لمنشئي المكاتب">
-                  <i class="fa-solid fa-envelope"></i>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOffer({{ o.id }})" title="حذف">
-                  <i class="fa-solid fa-trash"></i>
-                </button>
-              </div>
-            </td>
-          </tr>
-          {% else %}
-          <tr>
-            <td colspan="7" class="text-center text-muted py-4">لا توجد عروض مسجلة بعد. أنشئ أول عرض من النموذج أعلاه.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    {% else %}
+    <div class="exec-card text-center text-muted py-5" style="grid-column: 1 / -1;">
+      لا توجد عروض مسجلة بعد — استخدم مُنشئ العرض الذكي بالأعلى لإطلاق أول عرض!
     </div>
+    {% endfor %}
   </div>
 </div>
 
 <script>
+function syncDiscount(val) {
+  document.getElementById('offerDiscount').value = val;
+  document.getElementById('discountBadge').innerText = val + '%';
+  updateLivePreview();
+}
+
+function syncBonus(val) {
+  document.getElementById('offerBonusDays').value = val;
+  document.getElementById('bonusBadge').innerText = '+' + val + ' يوماً';
+  updateLivePreview();
+}
+
+function applyPreset(type, btn) {
+  document.querySelectorAll('.preset-chip').forEach(c => c.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  if (type === 'first_pay') {
+    document.getElementById('offerTitle').value = 'سدد ولأول مرة — خصم 50% + شهر مجاني';
+    document.getElementById('offerDesc').value = 'عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث.';
+    document.getElementById('offerDiscountRange').value = 50;
+    document.getElementById('offerBonusRange').value = 30;
+    document.getElementById('offerFirstPaymentOnly').checked = true;
+    syncDiscount(50);
+    syncBonus(30);
+  } else if (type === 'seasonal') {
+    document.getElementById('offerTitle').value = 'عرض لفترة محدودة — خصم 30% على جميع الباقات';
+    document.getElementById('offerDesc').value = 'جدد اشتراكك الآن واحصل على خصم فوري 30% على الباقات الثلاث.';
+    document.getElementById('offerDiscountRange').value = 30;
+    document.getElementById('offerBonusRange').value = 0;
+    document.getElementById('offerFirstPaymentOnly').checked = false;
+    syncDiscount(30);
+    syncBonus(0);
+  } else if (type === 'bonus_month') {
+    document.getElementById('offerTitle').value = 'اشترك الآن واحصل على شهر كامل مجاناً';
+    document.getElementById('offerDesc').value = 'عند اشتراكك في أي من الباقات الثلاث تحصل على 30 يوماً إضافياً مجاناً فوراً.';
+    document.getElementById('offerDiscountRange').value = 0;
+    document.getElementById('offerBonusRange').value = 30;
+    document.getElementById('offerFirstPaymentOnly').checked = false;
+    syncDiscount(0);
+    syncBonus(30);
+  }
+}
+
+function updateLivePreview() {
+  const title = document.getElementById('offerTitle').value.trim() || 'عنوان العرض';
+  const desc = document.getElementById('offerDesc').value.trim() || 'تفاصيل العرض الترويجي';
+  const cta = document.getElementById('offerCta').value.trim() || 'جدد اشتراكك';
+  const pct = parseInt(document.getElementById('offerDiscount').value || '0', 10);
+  const days = parseInt(document.getElementById('offerBonusDays').value || '0', 10);
+
+  document.getElementById('prevTitle').innerText = title;
+  document.getElementById('prevDesc').innerText = desc;
+  document.getElementById('prevCta').innerText = cta;
+
+  const parts = [];
+  if (pct > 0) parts.push(`خصم ${pct}%`);
+  if (days > 0) parts.push(`+${days} يوماً`);
+  document.getElementById('prevBadge').innerText = '🎁 ' + (parts.length ? parts.join(' • ') : 'عرض خاص');
+
+  const finalUsd = (49.99 * (100 - pct)) / 100;
+  document.getElementById('prevOrigPrice').style.display = pct > 0 ? 'inline-block' : 'none';
+  document.getElementById('prevNewPrice').innerText = '$' + finalUsd.toFixed(2);
+  const bonusTag = document.getElementById('prevBonusTag');
+  if (days > 0) {
+    bonusTag.style.display = 'inline-block';
+    bonusTag.innerText = `+${days} يوماً مجاناً`;
+  } else {
+    bonusTag.style.display = 'none';
+  }
+}
+updateLivePreview();
+
 async function submitOffer(e) {
   e.preventDefault();
   const btn = document.getElementById('saveOfferBtn');
   const msg = document.getElementById('offerFormMsg');
   btn.disabled = true;
   msg.textContent = 'جارٍ الحفظ...';
-  msg.className = 'fw-bold text-primary';
+  msg.className = 'fw-bold small text-primary';
 
   const payload = {
     title: document.getElementById('offerTitle').value.trim(),
@@ -191,11 +492,11 @@ async function submitOffer(e) {
     const res = await resp.json();
     if (!resp.ok || !res.success) throw new Error(res.error || 'تعذر حفظ العرض');
     msg.textContent = res.message;
-    msg.className = 'fw-bold text-success';
-    setTimeout(() => location.reload(), 1000);
+    msg.className = 'fw-bold small text-success';
+    setTimeout(() => location.reload(), 900);
   } catch (err) {
     msg.textContent = err.message;
-    msg.className = 'fw-bold text-danger';
+    msg.className = 'fw-bold small text-danger';
     btn.disabled = false;
   }
 }
