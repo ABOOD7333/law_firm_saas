@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from database.database import get_db
 from database.models import AccessProfiles, LawCases, LawClients, LawParties
-from dependencies import get_current_user
+from dependencies import get_current_user, user_can_access_case
 
 router = APIRouter()
 
@@ -16,6 +16,8 @@ async def get_case_recipients(
 ):
     if not user: return JSONResponse({"error": "unauthorized"}, status_code=401)
     office_id = user.office_id
+    if not user_can_access_case(db, user, case_id):
+        return JSONResponse({"error": "not found"}, status_code=404)
     case = db.query(LawCases).filter(LawCases.id == case_id, LawCases.office_id == office_id).first()
     if not case: return JSONResponse({"error": "not found"}, status_code=404)
     
@@ -58,6 +60,8 @@ async def search_cases_api(
         LawCases.office_id == office_id,
         LawCases.is_deleted == 0
     )
+    if user.role in {"محامي", "محامٍ"} and not getattr(user, "can_view_all_cases", 0):
+        query = query.filter(LawCases.lead_lawyer_id == user.id)
 
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -129,12 +133,13 @@ async def get_case_details_api(
     if not user:
         return JSONResponse({"error": "unauthorized"}, status_code=401)
 
+    if not user_can_access_case(db, user, case_id):
+        return JSONResponse({"error": "not found"}, status_code=404)
     case = db.query(LawCases).filter(
         LawCases.id == case_id,
         LawCases.office_id == user.office_id,
-        LawCases.is_deleted == 0
+        LawCases.is_deleted == 0,
     ).first()
-
     if not case:
         return JSONResponse({"error": "not found"}, status_code=404)
 

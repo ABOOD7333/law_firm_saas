@@ -35,7 +35,7 @@ from database.models import (
     LawIncomingCases,
     LawParties,
 )
-from dependencies import get_current_user, templates, check_user_permission
+from dependencies import get_current_user, templates, check_user_permission, user_can_access_case
 from core.security import validate_file_signature
 
 router = APIRouter(prefix="/incoming-cases", tags=["Incoming Cases Reception"])
@@ -356,16 +356,14 @@ async def incoming_cases_section_view(
         .all()
     )
 
-    # جلب القضايا القائمة للربط الاختياري
-    cases = (
-        db.query(LawCases)
-        .filter(
-            LawCases.office_id == user.office_id,
-            LawCases.is_deleted == 0,
-        )
-        .order_by(LawCases.case_number.asc())
-        .all()
+    # جلب القضايا التي يحق للمستخدم ربطها. المحامي المقيّد يرى قضاياه فقط.
+    cases_query = db.query(LawCases).filter(
+        LawCases.office_id == user.office_id,
+        LawCases.is_deleted == 0,
     )
+    if user.role in {"محامي", "محامٍ"} and not getattr(user, "can_view_all_cases", 0):
+        cases_query = cases_query.filter(LawCases.lead_lawyer_id == user.id)
+    cases = cases_query.order_by(LawCases.case_number.asc()).all()
 
     # استعلام السجلات المسجلة لهذا القسم
     query = db.query(LawIncomingCases).filter(
@@ -628,6 +626,10 @@ async def create_incoming_case(
     section_key = section_key.replace("-", "_")
     if section_key not in SECTION_CONFIG:
         raise HTTPException(status_code=400, detail="القسم غير صالح")
+
+    # لا تسمح بربط سجل وارد بقضية خارج نطاق المستخدم حتى لو أُرسل رقمها يدوياً.
+    if case_id and case_id > 0 and not user_can_access_case(db, user, case_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك ربط هذا الملف إلا بقضية مسندة إليك")
 
     # تحديد اسم الموكل
     final_client_id = client_id
@@ -1036,6 +1038,8 @@ async def update_incoming_case(
         item.client_capacity = client_capacity
 
     if case_id is not None:
+        if case_id > 0 and not user_can_access_case(db, user, case_id):
+            return JSONResponse({"ok": False, "error": "لا يمكنك ربط الموكل إلا بقضية مسندة إليك"}, status_code=403)
         item.case_id = case_id if case_id > 0 else None
 
     # تحديث الحقول بحسب القسم
@@ -1299,6 +1303,8 @@ async def add_full_client_from_modal(
     # معالجة القضية المرتبطة إن وجدت
     final_case_number = case_number
     if case_id and case_id > 0:
+        if not user_can_access_case(db, user, case_id):
+            raise HTTPException(status_code=403, detail="لا يمكنك ربط الموكل إلا بقضية مسندة إليك")
         target_case = db.query(LawCases).filter(LawCases.id == case_id, LawCases.office_id == user.office_id).first()
         if target_case and not final_case_number:
             final_case_number = target_case.case_number
