@@ -437,46 +437,6 @@ if (typeof Chart === 'undefined') {
         flex: 1;
     }
 
-    /* Official Printable Letterhead */
-    .official-letterhead {
-        border-bottom: 2px solid #0f172a;
-        padding-bottom: 16px;
-        margin-bottom: 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-    .letterhead-brand h3 {
-        margin: 0;
-        font-size: 1.2rem;
-        font-weight: 800;
-        color: #0f172a;
-    }
-    .letterhead-brand p {
-        margin: 4px 0 0;
-        font-size: 0.82rem;
-        color: #64748b;
-    }
-    .letterhead-logo {
-        text-align: center;
-        flex: 1;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 0 15px;
-    }
-    .letterhead-logo img {
-        max-height: 65px;
-        max-width: 150px;
-        object-fit: contain;
-    }
-    .letterhead-meta {
-        text-align: left;
-        font-size: 0.8rem;
-        color: #475569;
-        line-height: 1.5;
-    }
-    
     /* Summary KPI Strip inside Modal */
     .report-summary-strip {
         display: flex;
@@ -764,48 +724,6 @@ if (typeof Chart === 'undefined') {
             padding: 0 !important;
             margin: 0 !important;
             background: #ffffff !important;
-        }
-
-        /* 3. Official Letterhead */
-        .official-letterhead {
-            display: flex !important;
-            justify-content: space-between !important;
-            align-items: center !important;
-            margin-bottom: 6px !important;
-            padding-bottom: 6px !important;
-            border-bottom: 2px solid #0f172a !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            page-break-after: avoid !important;
-            break-after: avoid !important;
-        }
-        .official-letterhead .letterhead-brand h3 {
-            font-size: 1rem !important;
-            margin: 0 0 2px 0 !important;
-            color: #0f172a !important;
-        }
-        .official-letterhead .letterhead-brand p {
-            font-size: 0.68rem !important;
-            margin: 0 !important;
-            color: #475569 !important;
-        }
-        .official-letterhead .letterhead-logo {
-            display: flex !important;
-            justify-content: center !important;
-            align-items: center !important;
-            text-align: center !important;
-            flex: 1 !important;
-        }
-        .official-letterhead .letterhead-logo img {
-            max-height: 48px !important;
-            max-width: 140px !important;
-            object-fit: contain !important;
-        }
-        .official-letterhead .letterhead-meta {
-            font-size: 0.65rem !important;
-            line-height: 1.3 !important;
-            text-align: left !important;
-            color: #334155 !important;
         }
 
         /* 4. Applied Filters Ribbon */
@@ -1473,24 +1391,6 @@ if (typeof Chart === 'undefined') {
         </div>
 
         <div class="report-modal-body" id="printableArea">
-            <!-- Official Office Letterhead -->
-            <div class="official-letterhead">
-                <div class="letterhead-brand">
-                    <h3><i class="fa-solid fa-scale-balanced" style="color:#1e3a8a;"></i> {{ office.name if office and office.name else 'مكتب المحاماة والاستشارات القانونية' }}</h3>
-                    <p>نظام الإدارة القانونية الرقمي المتكامل | تقرير مهني رسمي موثق</p>
-                </div>
-                <div class="letterhead-logo">
-                    {% if office and office.logo_path %}
-                        <img src="{{ office.logo_path }}" alt="شعار المكتب">
-                    {% endif %}
-                </div>
-                <div class="letterhead-meta">
-                    <div><strong>تاريخ وتوقيت التوليد:</strong> <span id="modalMetaDate">-</span></div>
-                    <div><strong>الرقم المرجعي للتقرير:</strong> <span id="modalMetaCode">-</span></div>
-                    <div><strong>المشغل المعتمد:</strong> {{ user.name }}</div>
-                </div>
-            </div>
-
             <!-- Applied Filters Ribbon (visible in print & screen) -->
             <div class="applied-filters-ribbon" id="modalAppliedFiltersRibbon">
                 <strong><i class="fa-solid fa-sliders text-blue"></i> محددات الاستخراج:</strong>
@@ -1729,9 +1629,6 @@ if (typeof Chart === 'undefined') {
 
     function renderModalReport(data) {
         document.getElementById('modalReportTitle').innerHTML = `<i class="fa-solid fa-file-lines text-blue"></i> تقرير #${data.report_id}: ${data.title}`;
-        document.getElementById('modalMetaDate').innerText = data.generated_at;
-        document.getElementById('modalMetaCode').innerText = data.code;
-
         // Render Summary Strip
         const summaryStrip = document.getElementById('modalSummaryStrip');
         summaryStrip.innerHTML = '';

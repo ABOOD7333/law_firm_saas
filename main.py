@@ -2122,8 +2122,15 @@ async def case_details_page(case_id: int, request: Request, db: Session = Depend
 
         clients = db.query(LawClients).filter(
             LawClients.office_id == office_id,
-            LawClients.case_id == case.id,
+            LawClients.is_deleted == 0,
         ).all()
+
+        from database.models import LawParties
+        opponents = db.query(LawParties).filter(
+            LawParties.office_id == office_id,
+            LawParties.is_deleted == 0,
+            LawParties.role_key.in_(['خصم', 'defendant', 'الخصم', 'الطرف المقابل', 'opponent']),
+        ).order_by(LawParties.name.asc()).all()
 
         lawyers = db.query(AccessProfiles).filter(AccessProfiles.role.in_(['محامٍ', 'مدير', 'مدير المكتب']), AccessProfiles.office_id == office_id).all()
 
@@ -2135,7 +2142,7 @@ async def case_details_page(case_id: int, request: Request, db: Session = Depend
 
             name="case_details.html",
 
-            context={"user": user, "case": case, "hearings": hearings, "lawyer": lawyer, "clients": clients, "lawyers": lawyers, "documents": documents, "active_page": "cases"}
+            context={"user": user, "case": case, "hearings": hearings, "lawyer": lawyer, "clients": clients, "lawyers": lawyers, "opponents": opponents, "documents": documents, "active_page": "cases"}
 
         )
 
@@ -2162,6 +2169,10 @@ async def edit_case(
     lead_lawyer_id: int = Form(None),
 
     case_type_key: str = Form(None),
+
+    opponent_id: Optional[str] = Form(None),
+
+    new_opponent_name: Optional[str] = Form(None),
 
     status_key: str = Form("new"),
 
@@ -2199,6 +2210,33 @@ async def edit_case(
             case.case_type_key = case_type_key
 
         case.status_key = status_key
+
+        from database.models import LawParties
+        selected_opponent = None
+        if opponent_id and opponent_id != "new":
+            try:
+                selected_opponent = db.query(LawParties).filter(
+                    LawParties.id == int(opponent_id),
+                    LawParties.office_id == office_id,
+                    LawParties.is_deleted == 0,
+                ).first()
+            except (TypeError, ValueError):
+                selected_opponent = None
+        if selected_opponent:
+            case.opponent_party_id = selected_opponent.id
+        elif new_opponent_name and new_opponent_name.strip():
+            new_opponent = LawParties(
+                office_id=office_id,
+                name=new_opponent_name.strip(),
+                role_key="خصم",
+                party_type="individual",
+                legal_capacity="مدعى عليه",
+            )
+            db.add(new_opponent)
+            db.flush()
+            case.opponent_party_id = new_opponent.id
+        elif not opponent_id:
+            case.opponent_party_id = None
 
         db.commit()
 
@@ -3828,6 +3866,7 @@ async def tasks_page(
     q: Optional[str] = None,
     case_id: Optional[int] = None,
     assignee_id: Optional[int] = None,
+    focus_task_id: Optional[int] = None,
     db: Session = Depends(get_db),
     user: AccessProfiles = Depends(get_current_user)
 ):
@@ -3881,6 +3920,9 @@ async def tasks_page(
         if assignee_id:
             filtered_tasks = [t for t in filtered_tasks if t.assignee_user_id == assignee_id]
 
+        if focus_task_id:
+            filtered_tasks = [t for t in filtered_tasks if t.id == focus_task_id]
+
         # Sorting: priority asc, due_at asc (safe against mixed int/str types)
         def _task_priority_weight(p):
             if p is None: return 2
@@ -3907,6 +3949,7 @@ async def tasks_page(
                 "active_page": "tasks",
                 "filter_type": filter_type or "all",
                 "q": q or "",
+                "focus_task_id": focus_task_id,
                 "today_str": today_str,
                 "kpis": {
                     "total": total_tasks,

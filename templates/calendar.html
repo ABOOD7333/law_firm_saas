@@ -236,7 +236,10 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                         <span style="font-size: 0.8rem; color: #64748b;">نوع الموعد: ${ev.type}</span>
-                        ${ev.case_id ? `<a href="/cases/${ev.case_id}" style="color: var(--primary-color); font-size: 0.85rem; font-weight: 700; text-decoration: none;">عرض القضية &larr;</a>` : ''}
+                        <span style="display:flex; gap:12px;">
+                            ${ev.task_id ? `<a href="/tasks?focus_task_id=${ev.task_id}#task-row-${ev.task_id}" style="color:var(--primary-color);font-size:.85rem;font-weight:700;text-decoration:none;">عرض المهمة ←</a>` : ''}
+                            ${ev.case_id ? `<a href="/cases/${ev.case_id}" style="color: var(--primary-color); font-size: 0.85rem; font-weight: 700; text-decoration: none;">عرض القضية &larr;</a>` : ''}
+                        </span>
                     </div>
                 `;
                 container.appendChild(item);

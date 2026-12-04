@@ -123,6 +123,7 @@ async def calendar_page(
                     "type": "task",
                     "title": t.title or "مهمة عمل",
                     "time": "",
+                    "task_id": t.id,
                     "case_id": t.case_id,
                     "color": "#ef4444" if t.priority_level == 1 else "#f59e0b",
                     "icon": "fa-solid fa-list-check"

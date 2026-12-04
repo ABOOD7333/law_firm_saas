@@ -24,7 +24,7 @@
     </div>
     <div style="display: flex; gap: 10px;">
         {% if has_perm(user, 'cases', 'edit') %}
-        <button class="btn-primary" style="background: white; color: var(--primary-color); border: 1px solid var(--primary-color);" onclick="document.getElementById('editCaseModal').style.display='flex'">
+        <button class="btn-primary" style="background: white; color: var(--primary-color); border: 1px solid var(--primary-color);" onclick="openCaseEditModal()">
             <i class="fa-solid fa-pen"></i> تعديل القضية
         </button>
         {% endif %}
@@ -210,8 +210,8 @@
 </div>
 
 <!-- Modal for Adding Hearing -->
-<div id="addHearingModal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
-    <div class="modal-content" style="background: white; padding: 30px; border-radius: 12px; width: 500px; max-width: 90%;">
+<div id="addHearingModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; overflow-y: auto; padding: 20px; box-sizing: border-box; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1200;">
+    <div class="modal-content" style="background: white; padding: 30px; border-radius: 12px; width: 500px; max-width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; margin: auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <h2 style="margin: 0; font-size: 1.5rem; color: var(--secondary-color);">إضافة جلسة للقضية</h2>
             <button onclick="document.getElementById('addHearingModal').style.display='none'" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
@@ -308,62 +308,56 @@
 </div>
 
 <!-- Modal for Editing Case -->
-<div id="editCaseModal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
-    <div class="modal-content" style="background: white; padding: 30px; border-radius: 12px; width: 600px; max-width: 90%;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h2 style="margin: 0; font-size: 1.5rem; color: var(--secondary-color);">تعديل بيانات القضية</h2>
-            <button onclick="document.getElementById('editCaseModal').style.display='none'" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+<div id="editCaseModal" class="modal-overlay" style="display:none; position:fixed; inset:0; overflow-y:auto; padding:20px; box-sizing:border-box; background:rgba(15,23,42,.6); align-items:center; justify-content:center; z-index:1200;">
+    <div class="modal-content" style="background:white; width:100%; max-width:750px; max-height:calc(100vh - 40px); overflow-y:auto; border-radius:16px; margin:auto;">
+        <div style="position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; padding:18px 24px; background:#fff; border-bottom:1px solid #e2e8f0;">
+            <h2 style="margin:0; color:var(--secondary-color);"><i class="fa-solid fa-pen-to-square" style="color:var(--primary-color);"></i> تعديل بيانات القضية</h2>
+            <button type="button" onclick="closeCaseEditModal()" aria-label="إغلاق" style="border:0; background:none; font-size:1.6rem; cursor:pointer;">&times;</button>
         </div>
-        
-        <form action="/cases/{{ case.id }}/edit" method="post">
-    <input type="hidden" name="csrf_token" value="{{ request.cookies.get('csrf_token', '') }}">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-                <div class="form-group">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary-color);">عنوان القضية <span style="color: red;">*</span></label>
-                    <input type="text" name="title" value="{{ case.title }}" required style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                </div>
-                
-                <div class="form-group">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary-color);">رقم القضية الداخلي <span style="color: red;">*</span></label>
-                    <input type="text" name="case_number" value="{{ case.case_number }}" required style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                </div>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary-color);">الموكل المرتبط <span style="color: red;">*</span></label>
-                <select name="client_id" required style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                    <option value="">-- اختر الموكل --</option>
-                    {% set current_client_id = case.law_clients[0].id if case.law_clients else 0 %}
-                    {% for client in clients %}
-                    <option value="{{ client.id }}" {% if client.id == current_client_id %}selected{% endif %}>{{ client.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px;">
-                <div class="form-group">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary-color);">المحامي المسؤول</label>
-                    <select name="lead_lawyer_id" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: 'Cairo', sans-serif;">
+        <form action="/cases/{{ case.id }}/edit" method="post" style="padding:24px;">
+            <input type="hidden" name="csrf_token" value="{{ request.cookies.get('csrf_token', '') }}">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:15px;">
+                <label class="form-group">عنوان القضية <span style="color:red">*</span><input name="title" value="{{ case.title }}" required class="form-control" style="display:block;width:100%;margin-top:7px;"></label>
+                <label class="form-group">رقم القضية الداخلي <span style="color:red">*</span><input name="case_number" value="{{ case.case_number }}" required class="form-control" style="display:block;width:100%;margin-top:7px;"></label>
+                <label class="form-group">الموكل المرتبط <span style="color:red">*</span>
+                    <select name="client_id" required class="form-control" style="display:block;width:100%;margin-top:7px;">
+                        <option value="">-- اختر الموكل --</option>
+                        {% set current_client_id = case.law_clients[0].id if case.law_clients else 0 %}
+                        {% for client in clients %}<option value="{{ client.id }}" {% if client.id == current_client_id %}selected{% endif %}>{{ client.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="form-group">المحامي المسؤول
+                    <select name="lead_lawyer_id" class="form-control" style="display:block;width:100%;margin-top:7px;">
                         <option value="">-- بدون تعيين --</option>
-                        {% for lwyr in lawyers %}
-                        <option value="{{ lwyr.id }}" {% if case.lead_lawyer_id == lwyr.id %}selected{% endif %}>{{ lwyr.name }}</option>
-                        {% endfor %}
+                        {% for lwyr in lawyers %}<option value="{{ lwyr.id }}" {% if case.lead_lawyer_id == lwyr.id %}selected{% endif %}>{{ lwyr.name }}</option>{% endfor %}
                     </select>
-                </div>
-
-                <div class="form-group">
-                    <label style="display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary-color);">حالة القضية</label>
-                    <select name="status_key" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: 'Cairo', sans-serif;">
-                        <option value="draft" {% if case.status_key == 'draft' %}selected{% endif %}>مسودة / قيد الدراسة</option>
-                        <option value="active" {% if case.status_key == 'active' %}selected{% endif %}>نشطة / مرافعة</option>
-                        <option value="closed" {% if case.status_key == 'closed' %}selected{% endif %}>مغلقة / منتهية</option>
-                    </select>
-                </div>
+                </label>
             </div>
-            
-            <div style="display: flex; gap: 10px; justify-content: flex-end;">
-                <button type="button" onclick="document.getElementById('editCaseModal').style.display='none'" style="padding: 12px 20px; background: #e2e8f0; color: #475569; border: none; border-radius: 8px; cursor: pointer; font-family: 'Cairo', sans-serif; font-weight: 600;">إلغاء</button>
-                <button type="submit" class="btn-primary" style="padding: 12px 20px; font-family: 'Cairo', sans-serif;">حفظ التعديلات</button>
+            <div style="margin-top:16px;">
+                <label class="form-group">خصم الموكل (الطرف المقابل)
+                    <select name="opponent_id" id="edit_case_opponent" onchange="toggleEditOpponentInput(this)" class="form-control" style="display:block;width:100%;margin-top:7px;">
+                        <option value="">-- دون تحديد خصم --</option>
+                        {% for opp in opponents %}<option value="{{ opp.id }}" {% if case.opponent_party_id == opp.id %}selected{% endif %}>{{ opp.name }}{% if opp.legal_capacity %} — {{ opp.legal_capacity }}{% endif %}</option>{% endfor %}
+                        <option value="new">+ إدخال خصم جديد</option>
+                    </select>
+                </label>
+                <input name="new_opponent_name" id="edit_new_opponent_name" class="form-control" placeholder="اكتب اسم الخصم الجديد" style="display:none;width:100%;margin-top:8px;">
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:16px;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+                <label class="form-group">نوع القضية
+                    <select name="case_type_key" class="form-control" style="display:block;width:100%;margin-top:7px;">
+                        <option value="civil" {% if case.case_type_key == 'civil' %}selected{% endif %}>مدنية</option><option value="commercial" {% if case.case_type_key == 'commercial' %}selected{% endif %}>تجارية</option><option value="criminal" {% if case.case_type_key == 'criminal' %}selected{% endif %}>جنائية</option>
+                    </select>
+                </label>
+                <label class="form-group">حالة القضية الإدارية
+                    <select name="status_key" class="form-control" style="display:block;width:100%;margin-top:7px;">
+                        {% for value, label in [('new','جديدة'),('draft','مسودة'),('under_review','قيد المراجعة'),('open','مفتوحة'),('preparation','قيد التجهيز'),('filing','قيد التسجيل'),('awaiting_hearing','بانتظار جلسة'),('postponed','مؤجلة'),('awaiting_judgment','بانتظار الحكم'),('suspended','معلقة'),('enforcement','قيد التنفيذ'),('settled','تمت التسوية'),('completed','منتهية'),('closed','مغلقة'),('archived','مؤرشفة'),('cancelled','ملغاة')] %}<option value="{{ value }}" {% if case.status_key == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:22px;">
+                <button type="button" onclick="closeCaseEditModal()" class="cancel-btn">إلغاء</button>
+                <button type="submit" class="btn-primary">حفظ التعديلات</button>
             </div>
         </form>
     </div>
@@ -471,6 +465,20 @@
 
 {% block scripts %}
 <script>
+    function openCaseEditModal() {
+        document.getElementById('editCaseModal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+    function closeCaseEditModal() {
+        document.getElementById('editCaseModal').style.display = 'none';
+        document.body.style.overflow = '';
+    }
+    function toggleEditOpponentInput(select) {
+        const input = document.getElementById('edit_new_opponent_name');
+        input.style.display = select.value === 'new' ? 'block' : 'none';
+        input.required = select.value === 'new';
+        if (select.value !== 'new') input.value = '';
+    }
     function updateCaseAddFileName(name) {
         const display = document.getElementById('case_add_file_name_display');
         if (display) display.textContent = name ? 'الملف المختار: ' + name : '';
