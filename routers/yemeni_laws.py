@@ -22,12 +22,25 @@ from core.yemeni_laws import (
     extract_legal_text,
     law_excerpt,
 )
+from core.countries import ALLOWED_COUNTRY_CODES, detect_country_from_phone
 from database.database import get_db
-from database.models import AccessProfiles, YemeniLawDocument
+from database.models import AccessProfiles, LawOffices, YemeniLawDocument
 from dependencies import get_current_user
 
 router = APIRouter(prefix="/api/laws", tags=["Yemeni Law Library"])
 LEGACY_DATA_ROOT = (Path(__file__).resolve().parents[1] / "rag_engine" / "knowledge_data").resolve()
+
+
+def _resolve_country_scope(db: Session, current_user: AccessProfiles, requested_country: str = "") -> str:
+    """تحديد الدولة المسموح بعرض قوانينها للمستخدم (السوبر أدمن يختار أي دولة، والمكاتب محصورة بدولتها)."""
+    if current_user and getattr(current_user, "is_superadmin", 0) == 1:
+        req = (requested_country or "").strip().upper()
+        return req if req in ALLOWED_COUNTRY_CODES else "YE"
+    if current_user and getattr(current_user, "office_id", None):
+        office = db.query(LawOffices).filter(LawOffices.id == current_user.office_id).first()
+        if office and getattr(office, "country_code", None) in ALLOWED_COUNTRY_CODES:
+            return office.country_code
+    return detect_country_from_phone(getattr(current_user, "phone", None) if current_user else None)
 
 
 def _require_editor(user: AccessProfiles) -> None:
@@ -65,6 +78,7 @@ def _serialize(law: YemeniLawDocument, query: str = "", include_text: bool = Fal
         "has_file": bool(law.file_data or law.legacy_file_path),
         "file_name": law.file_name or "",
         "file_type": law.file_type or "",
+        "country_code": getattr(law, "country_code", "YE") or "YE",
         "created_at": law.created_at,
         "updated_at": law.updated_at,
     }
@@ -77,12 +91,17 @@ async def list_laws(
     law_type: str = "",
     status: str = "",
     recent_only: str = "",
+    country: str = "",
     db: Session = Depends(get_db),
     current_user: AccessProfiles = Depends(get_current_user),
 ):
     if not current_user:
         raise HTTPException(status_code=401, detail="يلزم تسجيل الدخول")
-    query = db.query(YemeniLawDocument).filter(YemeniLawDocument.is_deleted == 0)
+    target_country = _resolve_country_scope(db, current_user, country)
+    query = db.query(YemeniLawDocument).filter(
+        YemeniLawDocument.is_deleted == 0,
+        YemeniLawDocument.country_code == target_country,
+    )
     if category:
         if category not in LEGAL_CATEGORIES:
             raise HTTPException(status_code=400, detail="تصنيف القانون غير صالح")
@@ -118,14 +137,19 @@ async def list_laws(
 
 @router.get("/summary")
 async def laws_summary(
+    country: str = "",
     db: Session = Depends(get_db),
     current_user: AccessProfiles = Depends(get_current_user),
 ):
     if not current_user:
         raise HTTPException(status_code=401, detail="يلزم تسجيل الدخول")
+    target_country = _resolve_country_scope(db, current_user, country)
     rows = (
         db.query(YemeniLawDocument.category, func.count(YemeniLawDocument.id))
-        .filter(YemeniLawDocument.is_deleted == 0)
+        .filter(
+            YemeniLawDocument.is_deleted == 0,
+            YemeniLawDocument.country_code == target_country,
+        )
         .group_by(YemeniLawDocument.category)
         .all()
     )
@@ -135,7 +159,7 @@ async def laws_summary(
         {"key": key, "label": label, "count": counts.get(key, 0)}
         for key, label in LEGAL_CATEGORIES.items()
     ]
-    return {"success": True, "total": total, "categories": categories}
+    return {"success": True, "country": target_country, "total": total, "categories": categories}
 
 
 @router.get("/{law_id}")
@@ -151,6 +175,9 @@ async def get_law(
     ).first()
     if not law:
         raise HTTPException(status_code=404, detail="القانون غير موجود")
+    if getattr(current_user, "is_superadmin", 0) != 1:
+        if (getattr(law, "country_code", "YE") or "YE") != _resolve_country_scope(db, current_user):
+            raise HTTPException(status_code=403, detail="هذا التشريع خاص بدولة أخرى")
     return {"success": True, "data": _serialize(law, include_text=True)}
 
 
@@ -185,6 +212,7 @@ async def bulk_import_laws(
     law_type: str = Form("law"),
     source_reference: str = Form("الجريدة الرسمية"),
     status: str = Form("active"),
+    country_code: str = Form("YE"),
     files: List[UploadFile] = File(...),
     db: Session = Depends(get_db),
     current_user: AccessProfiles = Depends(get_current_user),
@@ -199,6 +227,9 @@ async def bulk_import_laws(
         law_type = "law"
     if status not in LAW_STATUSES:
         status = "active"
+    cc = (country_code or "YE").strip().upper()
+    if cc not in ALLOWED_COUNTRY_CODES:
+        cc = "YE"
 
     imported = []
     errors = []
@@ -210,9 +241,10 @@ async def bulk_import_laws(
             file_data, file_name, file_type, extracted = await _read_upload(f)
             clean_title = Path(file_name or f.filename).stem.replace("_", " ").replace("-", " ").strip()[:300]
             law = YemeniLawDocument(
-                title=clean_title or "تشريع يمني",
+                title=clean_title or "تشريع",
                 law_type=law_type,
                 category=category,
+                country_code=cc,
                 source_reference=source_reference.strip() or None,
                 status=status,
                 legal_text=extracted or "",
@@ -250,6 +282,7 @@ async def add_law(
     amendment_note: str = Form(""),
     last_amended_at: str = Form(""),
     legal_text: str = Form(""),
+    country_code: str = Form("YE"),
     file: UploadFile | None = File(None),
     db: Session = Depends(get_db),
     current_user: AccessProfiles = Depends(get_current_user),
@@ -260,6 +293,9 @@ async def add_law(
     _validate_fields(title, category, law_type)
     if status not in LAW_STATUSES:
         status = "active"
+    cc = (country_code or "YE").strip().upper()
+    if cc not in ALLOWED_COUNTRY_CODES:
+        cc = "YE"
     file_data, file_name, file_type, extracted = await _read_upload(file)
     content = legal_text.strip() or extracted
     if not content and not file_data:
@@ -267,6 +303,7 @@ async def add_law(
     now_iso = datetime.utcnow().isoformat(timespec="seconds")
     law = YemeniLawDocument(
         title=title.strip(), law_type=law_type, category=category,
+        country_code=cc,
         law_number=law_number.strip() or None, issue_year=issue_year.strip() or None,
         source_reference=source_reference.strip() or None,
         status=status,
@@ -371,6 +408,9 @@ async def download_law(
     ).first()
     if not law:
         raise HTTPException(status_code=404, detail="القانون غير موجود")
+    if getattr(current_user, "is_superadmin", 0) != 1:
+        if (getattr(law, "country_code", "YE") or "YE") != _resolve_country_scope(db, current_user):
+            raise HTTPException(status_code=403, detail="هذا التشريع خاص بدولة أخرى")
 
     if law.file_data:
         filename = law.file_name or f"{law.title}.{law.file_type or 'pdf'}"

@@ -163,10 +163,17 @@
 <div class="container-fluid py-3" dir="rtl">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-      <h2 class="fw-bold mb-1"><i class="fa-solid fa-scale-balanced text-primary ms-2"></i>القوانين واللوائح اليمنية</h2>
-      <div class="text-muted">مكتبة تشريعات يمنية منظمة — اختر القسم المطلوب أو ابحث للوصول المباشر</div>
+      <h2 class="fw-bold mb-1"><i class="fa-solid fa-scale-balanced text-primary ms-2"></i>{{ country_info.flag }} القوانين واللوائح {{ country_info.adj }}</h2>
+      <div class="text-muted">مكتبة تشريعات {{ country_info.name }} منظمة — اختر القسم المطلوب أو ابحث للوصول المباشر</div>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
+      {% if can_manage %}
+      <select class="form-select fw-bold border-primary" id="countrySwitcher" aria-label="الدولة" style="width:auto;" onchange="window.location='/yemeni-laws?country=' + this.value">
+        {% for c in countries %}
+        <option value="{{ c.code }}" {% if c.code == current_country %}selected{% endif %}>{{ c.flag }} {{ c.name }}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
       <select class="form-select" id="lawTypeFilter" aria-label="نوع التشريع" style="width:auto;">
         <option value="">كل التشريعات</option>
         <option value="law">قوانين</option>
@@ -224,7 +231,8 @@
               <div class="col-md-3"><label class="form-label" for="lastAmendedAt">تاريخ آخر تعديل</label><input class="form-control" id="lastAmendedAt" type="date"></div>
 
               <div class="col-md-6"><label class="form-label" for="lawSource">المصدر أو مرجع النشر</label><input class="form-control" id="lawSource" maxlength="500" placeholder="مثال: الجريدة الرسمية"></div>
-              <div class="col-md-6"><label class="form-label" for="amendmentNote">بيان / ملخص التعديل التشريعي الأخير</label><input class="form-control" id="amendmentNote" maxlength="500" placeholder="مثال: عُدلت المواد 15 و 22 بموجب القرار رقم..."></div>
+              <div class="col-md-3"><label class="form-label fw-bold" for="lawCountry">الدولة</label><select class="form-select" id="lawCountry">{% for c in countries %}<option value="{{ c.code }}" {% if c.code == current_country %}selected{% endif %}>{{ c.flag }} {{ c.name }}</option>{% endfor %}</select></div>
+              <div class="col-md-3"><label class="form-label" for="amendmentNote">بيان / ملخص التعديل التشريعي الأخير</label><input class="form-control" id="amendmentNote" maxlength="500" placeholder="مثال: عُدلت المواد 15 و 22 بموجب القرار رقم..."></div>
 
               <div class="col-12"><label class="form-label" for="lawText">نص القانون أو اللائحة</label><textarea class="form-control" id="lawText" rows="7" placeholder="أدخل النص هنا للبحث داخله، أو اتركه فارغاً لاستخراجه من الملف المرفق"></textarea></div>
               <div class="col-12"><label class="form-label" for="lawFile">المستند القانوني (PDF أو DOCX أو TXT، حتى 25 ميغابايت)</label><input class="form-control" id="lawFile" type="file" accept=".pdf,.docx,.txt"></div>
@@ -247,6 +255,12 @@
         </summary>
         <div class="card-body">
           <form id="bulkImportForm" enctype="multipart/form-data">
+            <div class="mb-2">
+              <label class="form-label small fw-bold">الدولة</label>
+              <select class="form-select form-select-sm" id="bulkCountry">
+                {% for c in countries %}<option value="{{ c.code }}" {% if c.code == current_country %}selected{% endif %}>{{ c.flag }} {{ c.name }}</option>{% endfor %}
+              </select>
+            </div>
             <div class="mb-2">
               <label class="form-label small fw-bold">التصنيف الافتراضي</label>
               <select class="form-select form-select-sm" id="bulkCategory">
@@ -409,11 +423,24 @@ function selectCategory(key) {
 
 async function loadCategorySummary() {
   try {
-    const res = await fetch('/api/laws/summary');
+    const res = await fetch('/api/laws/summary?country=' + encodeURIComponent('{{ current_country }}'));
     const data = await res.json();
     if (!res.ok || !data.success) return;
     document.getElementById('totalLawsBadge').textContent = `${data.total.toLocaleString('en-US')} تشريعاً ولائحة`;
     const grid = document.getElementById('categoryGrid');
+    if (data.total === 0) {
+      grid.innerHTML = `
+        <div class="col-12">
+          <div class="card border-0 shadow-sm text-center py-5 px-3" style="border-radius:16px;">
+            <div style="font-size:2.4rem;" class="mb-2">{{ country_info.flag }}</div>
+            <h5 class="fw-bold mb-2">لا توجد قوانين أو لوائح مضافة لدولة {{ country_info.name }} حالياً</h5>
+            <p class="text-muted mb-0">
+              {% if can_manage %}يمكنك اختيار التصنيف ورفع القوانين واللوائح الخاصة بدولة {{ country_info.name }} من الأعلى، وستظهر تلقائياً لجميع المكاتب المسجلة فيها.{% else %}سيتم إضافة القوانين والأنظمة الخاصة بدولتكم قريباً بإذن الله.{% endif %}
+            </p>
+          </div>
+        </div>`;
+      return;
+    }
     grid.innerHTML = data.categories.map(cat => `
       <div class="col-sm-6 col-lg-4 col-xl-3">
         <div class="law-cat-card" onclick="selectCategory('${escapeHtml(cat.key)}')">
@@ -455,6 +482,7 @@ async function loadLaws() {
   resultsCard.style.display = 'block';
 
   const params = new URLSearchParams();
+  params.set('country', '{{ current_country }}');
   const q = searchInput.value.trim();
   const category = document.getElementById('categoryFilter').value;
   const lawType = document.getElementById('lawTypeFilter').value;
@@ -737,6 +765,7 @@ lawForm.addEventListener('submit', async event => {
   body.append('amendment_note', document.getElementById('amendmentNote').value.trim());
   body.append('last_amended_at', document.getElementById('lastAmendedAt').value);
   body.append('legal_text', document.getElementById('lawText').value.trim());
+  body.append('country_code', document.getElementById('lawCountry').value);
   const file = document.getElementById('lawFile').files[0]; if (file) body.append('file', file);
   const button = document.getElementById('saveLawButton'); button.disabled = true;
   try {
@@ -763,6 +792,7 @@ document.getElementById('bulkImportForm').addEventListener('submit', async event
   body.append('category', document.getElementById('bulkCategory').value);
   body.append('law_type', document.getElementById('bulkType').value);
   body.append('source_reference', document.getElementById('bulkSource').value.trim());
+  body.append('country_code', document.getElementById('bulkCountry').value);
   for (const f of files) body.append('files', f);
 
   const btn = document.getElementById('bulkImportBtn');

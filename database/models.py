@@ -240,6 +240,7 @@ class LawOffices(Base):
     receipt_status: Mapped[Optional[str]] = mapped_column(Text)
     is_active: Mapped[int] = mapped_column(Integer, CheckConstraint('is_active IN (0, 1)'), nullable=False, server_default=text('1'))
     is_deleted: Mapped[int] = mapped_column(Integer, CheckConstraint('is_deleted IN (0, 1)'), nullable=False, server_default=text('0'))
+    country_code: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'YE'"), index=True)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
 
 class LawParties(Base):
@@ -864,6 +865,7 @@ class YemeniLawDocument(Base):
     created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'), index=True)
     updated_at: Mapped[Optional[str]] = mapped_column(Text)
     is_deleted: Mapped[int] = mapped_column(Integer, server_default=text('0'), nullable=False)
+    country_code: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'YE'"), index=True)
 
 
 # ============================================================

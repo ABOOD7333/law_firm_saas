@@ -384,6 +384,8 @@ def init_db():
         ("payment_requests", "bonus_days", "INTEGER DEFAULT 0"),
         ("biller_invoices", "offer_id", "INTEGER"),
         ("biller_invoices", "bonus_days", "INTEGER DEFAULT 0"),
+        ("law_offices", "country_code", "TEXT NOT NULL DEFAULT 'YE'"),
+        ("yemeni_law_documents", "country_code", "TEXT NOT NULL DEFAULT 'YE'"),
     ]:
         try:
             from sqlalchemy import text

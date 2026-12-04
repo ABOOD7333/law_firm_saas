@@ -3688,7 +3688,16 @@ async def api_verify_register_otp(request: Request, db: Session = Depends(get_db
 
         office_name = f"مكتب {pending_user['name']}" if pending_user['role'] in ['صاحب مكتب', 'محامي'] else f"حساب {pending_user['name']}"
 
-        new_office = LawOffices(name=office_name, status_key="active", subscription_plan="trial", subscription_end=sub_end, is_active=1)
+        from core.countries import detect_country_from_phone
+        office_country = detect_country_from_phone(pending_user.get("phone"))
+        new_office = LawOffices(
+            name=office_name,
+            status_key="active",
+            subscription_plan="trial",
+            subscription_end=sub_end,
+            is_active=1,
+            country_code=office_country,
+        )
 
         db.add(new_office)
 
@@ -4764,13 +4773,17 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
     return _J({"success": True, "auto_activated": False, "message": "تم استلام السند بنجاح وجارٍ التحقق السحابي الآلي من العملية."})
 
 @app.get("/yemeni-laws")
-async def yemeni_laws_page(request: Request, db: Session = Depends(get_db)):
+async def yemeni_laws_page(request: Request, country: str = "", db: Session = Depends(get_db)):
     user = get_current_user(request, db)
     if not user or user.role in ['موكل']:
         return RedirectResponse("/", status_code=302)
     # حصر إدارة وإضافة وتحديث القوانين بالسوبر أدمن فقط، والمحامون للاطلاع والنسخ والتنزيل
     can_manage = getattr(user, 'is_superadmin', 0) == 1
     from core.yemeni_laws import LEGAL_CATEGORIES, LAW_STATUSES
+    from core.countries import ARAB_COUNTRIES, get_country_info
+    from routers.yemeni_laws import _resolve_country_scope
+    current_country = _resolve_country_scope(db, user, country)
+    country_info = get_country_info(current_country)
     return templates.TemplateResponse("yemeni_laws.html", {
         "request": request,
         "user": user,
@@ -4779,6 +4792,9 @@ async def yemeni_laws_page(request: Request, db: Session = Depends(get_db)):
         "legal_categories": LEGAL_CATEGORIES,
         "law_statuses": LAW_STATUSES,
         "can_manage": can_manage,
+        "countries": ARAB_COUNTRIES,
+        "current_country": current_country,
+        "country_info": country_info,
     })
 
 
