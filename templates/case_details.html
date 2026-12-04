@@ -29,7 +29,7 @@
         </button>
         {% endif %}
         {% if has_perm(user, 'hearings', 'add') %}
-        <button class="btn-primary" onclick="document.getElementById('addHearingModal').style.display='flex'">
+        <button class="btn-primary" onclick="window.location.href='/hearings?case_id={{ case.id }}'">
             <i class="fa-solid fa-plus"></i> إضافة جلسة
         </button>
         {% endif %}

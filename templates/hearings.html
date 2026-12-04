@@ -209,7 +209,7 @@
                         <select name="case_id" id="form_case_id" required onchange="handleCaseSelectionChange(this)" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'Cairo', sans-serif; font-size: 0.9rem;">
                             <option value="">-- اختر القضية من النظام --</option>
                             {% for case in cases %}
-                            <option value="{{ case.id }}" data-case-type="{{ case.case_type_key or '' }}">
+                            <option value="{{ case.id }}" data-case-type="{{ case.case_type_key or '' }}" {% if selected_case_id == case.id %}selected{% endif %}>
                                 {{ case.case_number }} - {{ case.title }} ({{ case.case_type_key or 'عام' }})
                             </option>
                             {% endfor %}
