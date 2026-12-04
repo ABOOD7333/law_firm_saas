@@ -885,6 +885,28 @@ class PaymentRequest(Base):
     submitted_at: Mapped[str] = mapped_column(Text, server_default=text('CURRENT_TIMESTAMP'))
     reviewed_at: Mapped[Optional[str]] = mapped_column(Text)
     reviewed_by: Mapped[Optional[int]] = mapped_column(Integer)
+    offer_id: Mapped[Optional[int]] = mapped_column(Integer)
+    bonus_days: Mapped[Optional[int]] = mapped_column(Integer, server_default=text('0'))
+
+
+class SubscriptionOffer(Base):
+    __tablename__ = 'subscription_offers'
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    banner_cta: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'جدد اشتراكك'"))
+    discount_percent: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    bonus_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    first_payment_only: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('1'))
+    applies_to_plans: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'solo,pro,enterprise'"))
+    starts_at: Mapped[Optional[str]] = mapped_column(Text)
+    ends_at: Mapped[Optional[str]] = mapped_column(Text)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('1'))
+    emails_sent_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    redemptions_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    created_by: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
 
 # ============================================================
 # ZATCA Accounting & Invoicing

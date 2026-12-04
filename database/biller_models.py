@@ -57,6 +57,8 @@ class BillerInvoices(Base):
     provider_code: Mapped[Optional[str]] = mapped_column(Text)
     bank_txn_ref: Mapped[Optional[str]] = mapped_column(Text)
     target_user_id: Mapped[Optional[int]] = mapped_column(ForeignKey('access_profiles.id', ondelete='SET NULL'), nullable=True)
+    offer_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    bonus_days: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, server_default=text('0'))
     metadata_json: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
 

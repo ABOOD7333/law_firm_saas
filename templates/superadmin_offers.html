@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}العروض والخصومات الترويجية | إدارة المنصة{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" dir="rtl" style="font-family: 'Cairo', sans-serif;">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1" style="color: #0f172a;">
+        <i class="fa-solid fa-tags text-warning ms-2"></i>إدارة العروض والخصومات الترويجية
+      </h2>
+      <p class="text-muted mb-0" style="font-size: 0.92rem;">
+        أنشئ عروضاً على الباقات الثلاث (نسبة خصم + أيام مجانية)، وتصل إشعاراتها بالبريد إلى <strong>{{ owner_emails_count }}</strong> من منشئي ومديري المكاتب فقط.
+      </p>
+    </div>
+    <a href="/superadmin" class="btn btn-outline-secondary fw-bold">
+      <i class="fa-solid fa-arrow-right ms-1"></i>العودة لإدارة المنصة
+    </a>
+  </div>
+
+  <!-- Create Offer Card -->
+  <div class="card border-0 shadow-sm mb-4" style="border-radius: 16px;">
+    <div class="card-header bg-white border-bottom py-3">
+      <h5 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-plus-circle ms-1"></i>إضافة عرض ترويجي جديد</h5>
+    </div>
+    <div class="card-body p-4">
+      <form id="offerForm" onsubmit="submitOffer(event)">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-bold">عنوان العرض <span class="text-danger">*</span></label>
+            <input type="text" id="offerTitle" class="form-control" required placeholder="مثال: سدد ولأول مرة — خصم 50% + شهر مجاني">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold">نص الزر الترويجي (يظهر أعلى واجهة المحامي)</label>
+            <input type="text" id="offerCta" class="form-control" value="جدد اشتراكك" placeholder="جدد اشتراكك">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-bold">النص الترويجي الكامل (يظهر في الصفحة الترويجية والبريد الإلكتروني) <span class="text-danger">*</span></label>
+            <textarea id="offerDesc" class="form-control" rows="2" required placeholder="مثال: سدد ولأول مرة! عند سدادك لأول مرة في الاشتراك، ستحصل على خصم 50% زائداً شهر كامل مجاناً على الباقات الثلاث."></textarea>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">نسبة الخصم (%)</label>
+            <input type="number" id="offerDiscount" class="form-control" min="0" max="95" value="50">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">أيام مجانية إضافية (مثال: 30 = شهر)</label>
+            <input type="number" id="offerBonusDays" class="form-control" min="0" max="365" value="30">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">تاريخ البداية (اختياري)</label>
+            <input type="date" id="offerStartsAt" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">تاريخ الانتهاء (اختياري)</label>
+            <input type="date" id="offerEndsAt" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="offerFirstPaymentOnly" checked>
+              <label class="form-check-label fw-bold" for="offerFirstPaymentOnly">
+                تطبيق العرض على أول سداد فقط (للمكاتب التي لم تسدد من قبل)
+              </label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="offerSendEmails" checked>
+              <label class="form-check-label fw-bold text-success" for="offerSendEmails">
+                إرسال إشعار بريدي تلقائي لمنشئي ومديري المكاتب فقط ({{ owner_emails_count }} بريد)
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 d-flex align-items-center gap-3">
+          <button type="submit" id="saveOfferBtn" class="btn btn-primary px-4 py-2 fw-bold">
+            <i class="fa-solid fa-paper-plane ms-1"></i>حفظ وتفعيل العرض الآن
+          </button>
+          <span id="offerFormMsg" class="fw-bold"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Offers List -->
+  <div class="card border-0 shadow-sm" style="border-radius: 16px;">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 fw-bold"><i class="fa-solid fa-list-check ms-1 text-secondary"></i>العروض المسجلة ({{ offers|length }})</h5>
+      <span class="badge text-bg-light border">يشمل الباقات الثلاث: المحامي المستقل • المكتب الاحترافي • الشركات</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>العرض</th>
+            <th>الخصم / المدة</th>
+            <th>الشرط</th>
+            <th>الصلاحية</th>
+            <th>الإحصائيات</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in offers %}
+          <tr>
+            <td>
+              <div class="fw-bold text-dark">{{ o.title }}</div>
+              <small class="text-muted d-block" style="max-width: 340px;">{{ o.description }}</small>
+            </td>
+            <td>
+              {% if o.discount_percent > 0 %}
+              <span class="badge bg-success mb-1">خصم {{ o.discount_percent }}%</span>
+              {% endif %}
+              {% if o.bonus_days > 0 %}
+              <span class="badge bg-info text-dark mb-1">+ {{ o.bonus_days }} يوماً مجاناً</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if o.first_payment_only %}
+              <span class="badge bg-warning text-dark">أول سداد فقط</span>
+              {% else %}
+              <span class="badge bg-secondary">كل المكاتب</span>
+              {% endif %}
+            </td>
+            <td style="font-size: 0.85rem;">
+              <div>من: {{ o.starts_at or 'الآن' }}</div>
+              <div>إلى: {{ o.ends_at or 'مفتوح' }}</div>
+            </td>
+            <td style="font-size: 0.85rem;">
+              <div>📧 مُرسل: <strong>{{ o.emails_sent_count }}</strong></div>
+              <div>✅ مستفيد: <strong>{{ o.redemptions_count }}</strong></div>
+            </td>
+            <td>
+              {% if o.is_active %}
+              <span class="badge bg-success">نشط</span>
+              {% else %}
+              <span class="badge bg-secondary">متوقف</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleOffer({{ o.id }})">
+                  {{ 'إيقاف' if o.is_active else 'تفعيل' }}
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="resendOffer({{ o.id }})" title="إرسال البريد لمنشئي المكاتب">
+                  <i class="fa-solid fa-envelope"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOffer({{ o.id }})" title="حذف">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">لا توجد عروض مسجلة بعد. أنشئ أول عرض من النموذج أعلاه.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+async function submitOffer(e) {
+  e.preventDefault();
+  const btn = document.getElementById('saveOfferBtn');
+  const msg = document.getElementById('offerFormMsg');
+  btn.disabled = true;
+  msg.textContent = 'جارٍ الحفظ...';
+  msg.className = 'fw-bold text-primary';
+
+  const payload = {
+    title: document.getElementById('offerTitle').value.trim(),
+    banner_cta: document.getElementById('offerCta').value.trim(),
+    description: document.getElementById('offerDesc').value.trim(),
+    discount_percent: parseInt(document.getElementById('offerDiscount').value || '0', 10),
+    bonus_days: parseInt(document.getElementById('offerBonusDays').value || '0', 10),
+    starts_at: document.getElementById('offerStartsAt').value,
+    ends_at: document.getElementById('offerEndsAt').value,
+    first_payment_only: document.getElementById('offerFirstPaymentOnly').checked,
+    send_emails: document.getElementById('offerSendEmails').checked
+  };
+
+  try {
+    const resp = await fetch('/api/superadmin/offers/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const res = await resp.json();
+    if (!resp.ok || !res.success) throw new Error(res.error || 'تعذر حفظ العرض');
+    msg.textContent = res.message;
+    msg.className = 'fw-bold text-success';
+    setTimeout(() => location.reload(), 1000);
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = 'fw-bold text-danger';
+    btn.disabled = false;
+  }
+}
+
+async function toggleOffer(id) {
+  const resp = await fetch(`/api/superadmin/offers/${id}/toggle`, { method: 'POST' });
+  if (resp.ok) location.reload();
+}
+
+async function resendOffer(id) {
+  if (!confirm('هل تريد إرسال إشعار هذا العرض بالبريد إلى منشئي ومديري المكاتب الآن؟')) return;
+  const resp = await fetch(`/api/superadmin/offers/${id}/send-emails`, { method: 'POST' });
+  const res = await resp.json();
+  alert(res.message || 'تمت الجدولة');
+}
+
+async function deleteOffer(id) {
+  if (!confirm('هل أنت متأكد من حذف هذا العرض؟')) return;
+  const resp = await fetch(`/api/superadmin/offers/${id}/delete`, { method: 'POST' });
+  if (resp.ok) location.reload();
+}
+</script>
+{% endblock %}

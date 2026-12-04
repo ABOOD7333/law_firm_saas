@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, Depends, HTTPException, status
+from fastapi import APIRouter, Request, Depends, HTTPException, status, BackgroundTasks
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -8,7 +8,7 @@ import html
 import uuid
 
 from database.database import get_db
-from database.models import AccessProfiles, LawOffices, PaymentRequest, LawCases, LawDocuments, AuthSessions, AppSettings
+from database.models import AccessProfiles, LawOffices, PaymentRequest, LawCases, LawDocuments, AuthSessions, AppSettings, SubscriptionOffer
 from dependencies import get_current_user, templates
 from core.security import hash_session_token
 from core.logger import app_logger
@@ -504,8 +504,13 @@ async def approve_payment(payment_id: int, request: Request, db: Session = Depen
                 tier_key = plan_clean if plan_clean in TIERS else "pro"
                 
             is_yearly = "year" in plan_clean or (payment.amount and float(payment.amount) >= 150)
-            days = 365 if is_yearly else 30
+            bonus_days = int(getattr(payment, "bonus_days", 0) or 0)
+            days = (365 if is_yearly else 30) + bonus_days
             end_date = now + timedelta(days=days)
+            if getattr(payment, "offer_id", None):
+                used_offer = db.query(SubscriptionOffer).filter(SubscriptionOffer.id == payment.offer_id).first()
+                if used_offer:
+                    used_offer.redemptions_count = int(used_offer.redemptions_count or 0) + 1
             
             office.subscription_plan = tier_key
             office.subscription_end = end_date.strftime("%Y-%m-%d %H:%M:%S")
@@ -698,3 +703,136 @@ async def superadmin_sandbox_pay(request: Request, db: Session = Depends(get_db)
         ip_address=request.client.host if request.client else None,
     )
     return JSONResponse(res)
+
+
+# ============================================================
+# إدارة العروض والخصومات الترويجية (SuperAdmin Offers)
+# ============================================================
+
+@router.get("/superadmin/offers", response_class=HTMLResponse)
+async def superadmin_offers_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not is_superadmin(user):
+        return RedirectResponse(url="/dashboard", status_code=303)
+    from core.offers import get_office_owner_emails
+    offers = db.query(SubscriptionOffer).order_by(SubscriptionOffer.id.desc()).all()
+    owner_emails_count = len(get_office_owner_emails(db))
+    return templates.TemplateResponse("superadmin_offers.html", {
+        "request": request,
+        "user": user,
+        "offers": offers,
+        "owner_emails_count": owner_emails_count,
+        "active_page": "superadmin_offers",
+    })
+
+
+@router.post("/api/superadmin/offers/create")
+async def superadmin_create_offer(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not is_superadmin(user):
+        return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
+    from core.offers import invalidate_offer_cache, send_offer_emails_sync
+
+    data = await request.json()
+    title = str(data.get("title") or "").strip()
+    description = str(data.get("description") or "").strip()
+    banner_cta = str(data.get("banner_cta") or "جدد اشتراكك").strip() or "جدد اشتراكك"
+    discount_percent = max(0, min(95, int(data.get("discount_percent") or 0)))
+    bonus_days = max(0, min(365, int(data.get("bonus_days") or 0)))
+    first_payment_only = 1 if data.get("first_payment_only", True) else 0
+    starts_at = str(data.get("starts_at") or "").strip() or None
+    ends_at = str(data.get("ends_at") or "").strip() or None
+    send_emails = bool(data.get("send_emails", True))
+
+    if not title or not description:
+        return JSONResponse({"success": False, "error": "يرجى إدخال عنوان العرض ونصه الترويجي"}, status_code=400)
+    if discount_percent == 0 and bonus_days == 0:
+        return JSONResponse({"success": False, "error": "يرجى تحديد نسبة خصم أو أيام مجانية على الأقل"}, status_code=400)
+
+    offer = SubscriptionOffer(
+        title=title[:200],
+        description=description[:1000],
+        banner_cta=banner_cta[:80],
+        discount_percent=discount_percent,
+        bonus_days=bonus_days,
+        first_payment_only=first_payment_only,
+        applies_to_plans="solo,pro,enterprise",
+        starts_at=starts_at,
+        ends_at=ends_at,
+        is_active=1,
+        created_by=user.id,
+        created_at=datetime.utcnow().isoformat(timespec="seconds"),
+    )
+    db.add(offer)
+    db.commit()
+    db.refresh(offer)
+    invalidate_offer_cache()
+
+    if send_emails:
+        background_tasks.add_task(send_offer_emails_sync, offer.id)
+
+    return JSONResponse({
+        "success": True,
+        "offer_id": offer.id,
+        "message": "تم حفظ العرض وتفعيله بنجاح" + (" وجارٍ إرسال الإشعارات البريدية لمنشئي المكاتب." if send_emails else "."),
+    })
+
+
+@router.post("/api/superadmin/offers/{offer_id}/toggle")
+async def superadmin_toggle_offer(
+    offer_id: int,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not is_superadmin(user):
+        return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
+    from core.offers import invalidate_offer_cache
+    offer = db.query(SubscriptionOffer).filter(SubscriptionOffer.id == offer_id).first()
+    if not offer:
+        return JSONResponse({"success": False, "error": "العرض غير موجود"}, status_code=404)
+    offer.is_active = 0 if offer.is_active else 1
+    db.commit()
+    invalidate_offer_cache()
+    return JSONResponse({"success": True, "is_active": offer.is_active})
+
+
+@router.post("/api/superadmin/offers/{offer_id}/send-emails")
+async def superadmin_resend_offer_emails(
+    offer_id: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not is_superadmin(user):
+        return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
+    from core.offers import send_offer_emails_sync
+    offer = db.query(SubscriptionOffer).filter(SubscriptionOffer.id == offer_id).first()
+    if not offer:
+        return JSONResponse({"success": False, "error": "العرض غير موجود"}, status_code=404)
+    background_tasks.add_task(send_offer_emails_sync, offer_id)
+    return JSONResponse({"success": True, "message": "تمت جدولة إرسال الرسائل البريدية لمنشئي ومديري المكاتب."})
+
+
+@router.post("/api/superadmin/offers/{offer_id}/delete")
+async def superadmin_delete_offer(
+    offer_id: int,
+    db: Session = Depends(get_db),
+    user: AccessProfiles = Depends(get_current_user),
+):
+    if not user or not is_superadmin(user):
+        return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
+    from core.offers import invalidate_offer_cache
+    offer = db.query(SubscriptionOffer).filter(SubscriptionOffer.id == offer_id).first()
+    if not offer:
+        return JSONResponse({"success": False, "error": "العرض غير موجود"}, status_code=404)
+    db.delete(offer)
+    db.commit()
+    invalidate_offer_cache()
+    return JSONResponse({"success": True})

@@ -678,6 +678,23 @@
         </div>
     </header>
 
+    {% if active_offer %}
+    <div style="background: linear-gradient(90deg, #1e1b4b 0%, #312e81 50%, #92400e 100%); color: #ffffff; padding: 12px 0; border-bottom: 1px solid rgba(251, 191, 36, 0.35);">
+        <div class="container" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="background: #fbbf24; color: #0f172a; padding: 4px 12px; border-radius: 999px; font-weight: 900; font-size: 0.82rem;">
+                    🎁 جدد اشتراكك الآن واحصل على الخصم
+                </span>
+                <strong style="font-size: 0.95rem;">{{ active_offer.title }}</strong>
+                <span style="font-size: 0.88rem; color: #fde68a;">{{ active_offer.description }}</span>
+            </div>
+            <a href="/login?register=1" class="btn btn-gold" style="padding: 7px 18px; font-size: 0.86rem; font-weight: 900;">
+                {{ active_offer.banner_cta or 'جدد اشتراكك الآن' }} ⬅️
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Hero -->
     <section class="hero">
         <div class="container hero-grid">

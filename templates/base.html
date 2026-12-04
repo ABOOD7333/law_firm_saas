@@ -659,6 +659,9 @@
             <li class="nav-item {% if active_page == 'superadmin' %}active{% endif %}" style="margin-top:8px;border-top:1px solid var(--border-color);padding-top:8px; background-color: rgba(234, 179, 8, 0.05);">
                 <a href="/superadmin" style="color: #b45309;"><i class="fa-solid fa-crown" style="color:#eab308;"></i> إدارة المنصة (SuperAdmin)</a>
             </li>
+            <li class="nav-item {% if active_page == 'superadmin_offers' %}active{% endif %}" style="background-color: rgba(245, 158, 11, 0.08);">
+                <a href="/superadmin/offers" style="color: #d97706;"><i class="fa-solid fa-tags" style="color:#f59e0b;"></i> العروض والخصومات</a>
+            </li>
             <li class="nav-item {% if active_page == 'biller_gateway' %}active{% endif %}" style="background-color: rgba(16, 185, 129, 0.05);">
                 <a href="/superadmin/biller" style="color: #047857;"><i class="fa-solid fa-building-columns" style="color:#10b981;"></i> بوابة التحصيل والربط البنكي</a>
             </li>
@@ -696,6 +699,9 @@
                 <a href="/superadmin" style="background: linear-gradient(135deg, #eab308, #ca8a04); color: #0f172a; padding: 6px 14px; border-radius: 8px; font-weight: 800; text-decoration: none; font-size: 0.83rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(234, 179, 8, 0.3);">
                     <i class="fa-solid fa-gauge-high"></i> لوحة إدارة المنصة والاشتراكات
                 </a>
+                <a href="/superadmin/offers" style="background: rgba(245, 158, 11, 0.25); color: #fde68a; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 0.83rem; border: 1px solid rgba(245, 158, 11, 0.5); display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+                    <i class="fa-solid fa-tags"></i> العروض والخصومات
+                </a>
                 <a href="/superadmin/biller" style="background: rgba(16, 185, 129, 0.22); color: #a7f3d0; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 0.83rem; border: 1px solid rgba(16, 185, 129, 0.45); display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
                     <i class="fa-solid fa-building-columns"></i> بوابة التحصيل والربط البنكي
                 </a>
@@ -718,6 +724,24 @@
             <a href="/api/superadmin/exit-impersonate" style="background: white; color: #dc2626; padding: 7px 18px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 0.9rem; transition: 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 8px;">
                 <i class="fa-solid fa-arrow-right-from-bracket"></i>
                 إنهاء الدعم الفني والعودة للإدارة
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- Promotional Offer Top Bar for Lawyers / Office Managers -->
+        {% set _offer = request.state.active_offer if request and request.state and request.state.active_offer else None %}
+        {% if _offer and user and user.is_superadmin != 1 and user.role != 'موكل' %}
+        <div style="background: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #b45309 100%); color: #ffffff; padding: 10px 18px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 4px 14px rgba(30, 27, 75, 0.2);">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="background: #f59e0b; color: #0f172a; padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: 0.78rem;">
+                    🎁 عرض خاص
+                    {% if _offer.discount_percent %}• خصم {{ _offer.discount_percent }}%{% endif %}
+                    {% if _offer.bonus_days %}• +{{ _offer.bonus_days }} يوماً مجاناً{% endif %}
+                </span>
+                <span style="font-size: 0.9rem; font-weight: 700;">{{ _offer.title }}</span>
+            </div>
+            <a href="/subscription" style="background: #fbbf24; color: #0f172a; padding: 6px 16px; border-radius: 8px; text-decoration: none; font-weight: 900; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(251, 191, 36, 0.35);">
+                <i class="fa-solid fa-crown"></i> {{ _offer.banner_cta or 'جدد اشتراكك' }}
             </a>
         </div>
         {% endif %}

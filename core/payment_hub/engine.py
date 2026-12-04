@@ -451,7 +451,8 @@ def process_payment(
 
     activation_note = ""
     if inv.invoice_type == "subscription_renewal":
-        days = 365 if inv.billing_cycle == "yearly" else 30
+        bonus_days = int(getattr(inv, "bonus_days", 0) or 0)
+        days = (365 if inv.billing_cycle == "yearly" else 30) + bonus_days
         current_end = _parse_iso_dt(office.subscription_end)
         base_dt = current_end if (current_end and current_end > now) else now
         new_end = base_dt + timedelta(days=days)
@@ -461,7 +462,13 @@ def process_payment(
         office.status_key = "active"
         office.is_active = 1
         office.disabled_modules_json = json.dumps(get_disabled_modules_for_tier(inv.plan_id))
-        activation_note = f"تم تجديد باقة {get_tier(inv.plan_id)['name_ar']} حتى {new_end.strftime('%Y-%m-%d')}"
+        if getattr(inv, "offer_id", None):
+            from database.models import SubscriptionOffer
+            used_offer = db.query(SubscriptionOffer).filter(SubscriptionOffer.id == inv.offer_id).first()
+            if used_offer:
+                used_offer.redemptions_count = int(used_offer.redemptions_count or 0) + 1
+        bonus_note = f" (شاملة +{bonus_days} يوماً مجاناً)" if bonus_days > 0 else ""
+        activation_note = f"تم تجديد باقة {get_tier(inv.plan_id)['name_ar']}{bonus_note} حتى {new_end.strftime('%Y-%m-%d')}"
 
     elif inv.invoice_type == "extra_seat":
         office.extra_seats = 1

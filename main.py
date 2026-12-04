@@ -475,6 +475,21 @@ app.add_middleware(SecurityHeadersMiddleware)
 from core.security_center.monitor_middleware import SecurityMonitoringMiddleware
 app.add_middleware(SecurityMonitoringMiddleware)
 
+
+@app.middleware("http")
+async def attach_active_offer_middleware(request: Request, call_next):
+    request.state.active_offer = None
+    if request.method == "GET" and not request.url.path.startswith(("/static", "/api/", "/favicon")):
+        db = SessionLocal()
+        try:
+            from core.offers import get_active_offer
+            request.state.active_offer = get_active_offer(db)
+        except Exception:
+            request.state.active_offer = None
+        finally:
+            db.close()
+    return await call_next(request)
+
 # Mount static files
 
 class SafeStaticFiles(StaticFiles):
@@ -503,7 +518,9 @@ async def landing_page(request: Request, user: AccessProfiles = Depends(get_curr
     # إذا كان المستخدم مسجل دخول مسبقاً، نوجهه للوحة التحكم
     if user:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse(request=request, name="landing.html")
+    return templates.TemplateResponse(request=request, name="landing.html", context={
+        "active_offer": getattr(request.state, "active_offer", None)
+    })
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -4488,6 +4505,9 @@ async def view_subscription(request: Request, db: Session = Depends(get_db)):
             pending_request = True
 
     from core.subscription_tiers import get_tier, EXTRA_SEAT_SETUP_FEE_USD, EXTRA_SEAT_RENEWAL_FEE_USD, can_office_buy_extra_seat
+    from core.offers import get_active_offer, is_office_eligible_for_offer
+    active_offer = get_active_offer(db)
+    offer_eligible = is_office_eligible_for_offer(db, office.id if office else None, active_offer)
     extra_seats = getattr(office, "extra_seats", 0) if office else 0
     current_users_count = db.query(AccessProfiles).filter(
         AccessProfiles.office_id == office.id,
@@ -4504,7 +4524,9 @@ async def view_subscription(request: Request, db: Session = Depends(get_db)):
         "extra_seats": extra_seats,
         "can_add_seat": can_add_seat,
         "extra_seat_fee": EXTRA_SEAT_SETUP_FEE_USD,
-        "extra_seat_renewal_fee": EXTRA_SEAT_RENEWAL_FEE_USD
+        "extra_seat_renewal_fee": EXTRA_SEAT_RENEWAL_FEE_USD,
+        "active_offer": active_offer,
+        "offer_eligible": offer_eligible,
     })
 
 @app.post("/api/subscription/create-bill")
@@ -4533,6 +4555,8 @@ async def api_subscription_create_bill(request: Request, db: Session = Depends(g
     sub_phone = normalize_phone(owner.phone if owner else user.phone)
     now = datetime.utcnow()
 
+    applied_offer_id = None
+    applied_bonus_days = 0
     if plan_id == "extra_seat":
         current_users_count = db.query(AccessProfiles).filter(
             AccessProfiles.office_id == office.id,
@@ -4549,13 +4573,21 @@ async def api_subscription_create_bill(request: Request, db: Session = Depends(g
     else:
         if plan_id not in ("solo", "pro", "enterprise"):
             return _J({"success": False, "error": "الباقة غير صالحة"}, status_code=400)
+        from core.offers import get_active_offer, is_office_eligible_for_offer, apply_offer_to_usd
         tier = get_tier(plan_id)
         inv_type = "subscription_renewal"
         base_usd = float(tier["price_yearly_usd"] if cycle == "yearly" else tier["price_monthly_usd"])
+        active_offer = get_active_offer(db)
+        if is_office_eligible_for_offer(db, office.id, active_offer):
+            base_usd = apply_offer_to_usd(base_usd, active_offer, plan_id)
+            applied_offer_id = active_offer["id"]
+            applied_bonus_days = int(active_offer.get("bonus_days") or 0)
         extra_seats = int(getattr(office, "extra_seats", 0) or 0)
         extra_fee = EXTRA_SEAT_RENEWAL_FEE_USD if (extra_seats >= 1 and plan_id in ("pro", "enterprise")) else 0.0
         total_usd = round(base_usd + extra_fee, 2)
         title = f"اشتراك باقة {tier['name_ar']} ({'سنوي' if cycle == 'yearly' else 'شهري'})"
+        if applied_offer_id:
+            title += f" - {active_offer['title']}"
         if extra_fee > 0:
             title += " + تجديد المقعد الإضافي (19%)"
 
@@ -4577,6 +4609,8 @@ async def api_subscription_create_bill(request: Request, db: Session = Depends(g
         amount_usd=base_usd,
         extra_seat_renewal_usd=extra_fee,
         total_usd=total_usd,
+        offer_id=applied_offer_id,
+        bonus_days=applied_bonus_days,
         status="pending",
         due_date=now.strftime("%Y-%m-%d"),
         created_at=now.isoformat(timespec="seconds"),
@@ -4662,6 +4696,15 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
     if existing_ref:
         return _J({"success": False, "error": "رقم عملية التحويل مستخدم مسبقاً، يرجى التأكد من بيانات السداد الصحيحة."}, status_code=400)
 
+    req_offer_id = None
+    req_bonus_days = 0
+    if plan != 'extra_seat':
+        from core.offers import get_active_offer, is_office_eligible_for_offer
+        active_offer = get_active_offer(db)
+        if is_office_eligible_for_offer(db, office.id, active_offer):
+            req_offer_id = active_offer["id"]
+            req_bonus_days = int(active_offer.get("bonus_days") or 0)
+
     new_req = PaymentRequest(
         office_id=office.id,
         user_id=user.id,
@@ -4669,6 +4712,8 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
         amount=amount,
         transfer_ref=transfer_ref.strip(),
         receipt_base64=receipt_base64,
+        offer_id=req_offer_id,
+        bonus_days=req_bonus_days,
         status='pending'
     )
     db.add(new_req)

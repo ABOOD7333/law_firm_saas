@@ -379,6 +379,19 @@ def init_db():
         except Exception:
             pass
 
+    for tbl_name, col_name, col_type in [
+        ("payment_requests", "offer_id", "INTEGER"),
+        ("payment_requests", "bonus_days", "INTEGER DEFAULT 0"),
+        ("biller_invoices", "offer_id", "INTEGER"),
+        ("biller_invoices", "bonus_days", "INTEGER DEFAULT 0"),
+    ]:
+        try:
+            from sqlalchemy import text
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {tbl_name} ADD COLUMN {col_name} {col_type};"))
+        except Exception:
+            pass
+
     # Add comprehensive litigation party fields to law_parties if not exists
     new_party_cols = [
         ('party_type', "TEXT DEFAULT 'individual'"),

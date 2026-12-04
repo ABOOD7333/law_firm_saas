@@ -359,6 +359,22 @@
             </div>
         </div>
 
+        {% if offer_eligible and active_offer %}
+        <div style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #b45309 100%); color: #ffffff; padding: 18px 24px; border-radius: 18px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; box-shadow: 0 10px 28px rgba(30, 27, 75, 0.18);">
+            <div>
+                <div style="display: inline-flex; align-items: center; gap: 8px; background: #fbbf24; color: #0f172a; padding: 4px 12px; border-radius: 999px; font-weight: 900; font-size: 0.82rem; margin-bottom: 8px;">
+                    🎁 {{ active_offer.title }}
+                    {% if active_offer.discount_percent %} — خصم {{ active_offer.discount_percent }}%{% endif %}
+                    {% if active_offer.bonus_days %} + {{ active_offer.bonus_days }} يوماً مجاناً{% endif %}
+                </div>
+                <div style="font-size: 0.98rem; font-weight: 700; color: #f8fafc;">{{ active_offer.description }}</div>
+            </div>
+            <span style="background: rgba(255,255,255,0.16); padding: 8px 16px; border-radius: 10px; font-weight: 800; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.25);">
+                ✅ مُطبق تلقائياً على الباقات الثلاث
+            </span>
+        </div>
+        {% endif %}
+
         <!-- Pending Banner -->
         {% if pending_request %}
         <div class="alert-banner alert-pending">
@@ -383,8 +399,10 @@
                     <div class="plan-desc">إدارة احترافية للقضايا والموكلين للمحامين الممارسين المستقلين.</div>
 
                     <div class="price-box">
+                        <span id="orig-price-solo" style="display: none; text-decoration: line-through; color: #94a3b8; font-size: 1.05rem; font-weight: 700; margin-left: 8px;"></span>
                         <span class="price-amount" id="price-solo">$19.99</span>
                         <span class="price-period" id="period-solo">/ شهرياً</span>
+                        <div id="offer-bonus-solo" style="display: none;" class="saving-tag"></div>
                         <div id="saving-solo" style="display: none;" class="saving-tag">توفير 25% مع الدفع السنوي</div>
                     </div>
 
@@ -432,8 +450,10 @@
                     <div class="plan-desc">الحل الأقوى لفرق العمل ومكاتب المحاماة متوسطة الحجم.</div>
 
                     <div class="price-box">
+                        <span id="orig-price-pro" style="display: none; text-decoration: line-through; color: #94a3b8; font-size: 1.05rem; font-weight: 700; margin-left: 8px;"></span>
                         <span class="price-amount" id="price-pro" style="color: var(--primary);">$49.99</span>
                         <span class="price-period" id="period-pro">/ شهرياً</span>
+                        <div id="offer-bonus-pro" style="display: none;" class="saving-tag"></div>
                         <div id="saving-pro" style="display: none;" class="saving-tag">توفير $120 مع السنوي</div>
                     </div>
 
@@ -480,8 +500,10 @@
                     <div class="plan-desc">للمجموعات القانونية والشركات ذات العمليات المالية المتقدمة.</div>
 
                     <div class="price-box">
+                        <span id="orig-price-enterprise" style="display: none; text-decoration: line-through; color: #94a3b8; font-size: 1.05rem; font-weight: 700; margin-left: 8px;"></span>
                         <span class="price-amount" id="price-enterprise">$99.99</span>
                         <span class="price-period" id="period-enterprise">/ شهرياً</span>
+                        <div id="offer-bonus-enterprise" style="display: none;" class="saving-tag"></div>
                         <div id="saving-enterprise" style="display: none;" class="saving-tag">توفير $250 سنوياً + VIP</div>
                     </div>
 
@@ -711,15 +733,45 @@
             }
         }
 
+        const ACTIVE_OFFER_DISCOUNT = {{ active_offer.discount_percent if (offer_eligible and active_offer) else 0 }};
+        const ACTIVE_OFFER_BONUS_DAYS = {{ active_offer.bonus_days if (offer_eligible and active_offer) else 0 }};
+
+        function getDiscountedUsd(baseUsd) {
+            if (ACTIVE_OFFER_DISCOUNT > 0) {
+                return Number(((baseUsd * (100 - ACTIVE_OFFER_DISCOUNT)) / 100).toFixed(2));
+            }
+            return baseUsd;
+        }
+
         function updatePricesDisplay() {
             const periodText = currentCycle === 'yearly' ? '/ سنوياً' : '/ شهرياً';
             
             ['solo', 'pro', 'enterprise'].forEach(key => {
-                const usd = currentCycle === 'yearly' ? TIERS_DATA[key].yearly : TIERS_DATA[key].monthly;
-                document.getElementById('price-' + key).innerText = formatCurrency(usd);
+                const origUsd = currentCycle === 'yearly' ? TIERS_DATA[key].yearly : TIERS_DATA[key].monthly;
+                const finalUsd = getDiscountedUsd(origUsd);
+                const origEl = document.getElementById('orig-price-' + key);
+                const bonusEl = document.getElementById('offer-bonus-' + key);
+                if (origEl) {
+                    if (ACTIVE_OFFER_DISCOUNT > 0 && finalUsd < origUsd) {
+                        origEl.innerText = formatCurrency(origUsd);
+                        origEl.style.display = 'inline-block';
+                    } else {
+                        origEl.style.display = 'none';
+                    }
+                }
+                if (bonusEl) {
+                    if (ACTIVE_OFFER_BONUS_DAYS > 0) {
+                        bonusEl.innerText = `+ ${ACTIVE_OFFER_BONUS_DAYS} يوماً مجاناً`;
+                        bonusEl.style.display = 'inline-block';
+                    } else {
+                        bonusEl.style.display = 'none';
+                    }
+                }
+                document.getElementById('price-' + key).innerText = formatCurrency(finalUsd);
                 document.getElementById('period-' + key).innerText = periodText;
             });
         }
+        updatePricesDisplay();
 
         async function issueElectronicBill(planKey, cycleKey, planName, cycleText, displayUsd) {
             document.getElementById('modalPlanName').innerText = planName;
@@ -774,8 +826,15 @@
 
         function openCheckoutModal(tierKey) {
             const tier = TIERS_DATA[tierKey];
-            let usd = currentCycle === 'yearly' ? tier.yearly : tier.monthly;
+            const baseUsd = currentCycle === 'yearly' ? tier.yearly : tier.monthly;
+            let usd = getDiscountedUsd(baseUsd);
             let cycleText = currentCycle === 'yearly' ? 'اشتراك سنوي (توفير شهرين)' : 'اشتراك شهري';
+            if (ACTIVE_OFFER_DISCOUNT > 0) {
+                cycleText += ` (خصم ${ACTIVE_OFFER_DISCOUNT}%)`;
+            }
+            if (ACTIVE_OFFER_BONUS_DAYS > 0) {
+                cycleText += ` + ${ACTIVE_OFFER_BONUS_DAYS} يوماً مجاناً`;
+            }
             if (hasOfficeExtraSeat && (tierKey === 'pro' || tierKey === 'enterprise')) {
                 usd += 19.0;
                 cycleText += ' + شامل 19$ تجديد المقعد الإضافي (بنسبة 19%)';
