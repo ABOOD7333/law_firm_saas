@@ -4779,17 +4779,19 @@ async def yemeni_laws_page(request: Request, country: str = "", db: Session = De
         return RedirectResponse("/", status_code=302)
     # حصر إدارة وإضافة وتحديث القوانين بالسوبر أدمن فقط، والمحامون للاطلاع والنسخ والتنزيل
     can_manage = getattr(user, 'is_superadmin', 0) == 1
-    from core.yemeni_laws import LEGAL_CATEGORIES, LAW_STATUSES
+    from core.yemeni_laws import LAW_STATUSES, COUNTRY_CATEGORIES, get_categories_for_country
     from core.countries import ARAB_COUNTRIES, get_country_info
     from routers.yemeni_laws import _resolve_country_scope
     current_country = _resolve_country_scope(db, user, country)
     country_info = get_country_info(current_country)
+    legal_categories = get_categories_for_country(current_country)
     return templates.TemplateResponse("yemeni_laws.html", {
         "request": request,
         "user": user,
         "current_user": user,
         "active_page": "yemeni-laws",
-        "legal_categories": LEGAL_CATEGORIES,
+        "legal_categories": legal_categories,
+        "country_categories_map": COUNTRY_CATEGORIES,
         "law_statuses": LAW_STATUSES,
         "can_manage": can_manage,
         "countries": ARAB_COUNTRIES,

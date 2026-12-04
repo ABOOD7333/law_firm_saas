@@ -20,6 +20,7 @@ from core.yemeni_laws import (
     LEGAL_CATEGORIES,
     MAX_DOCUMENT_BYTES,
     extract_legal_text,
+    get_categories_for_country,
     law_excerpt,
 )
 from core.countries import ALLOWED_COUNTRY_CODES, detect_country_from_phone
@@ -59,12 +60,14 @@ def _serialize(law: YemeniLawDocument, query: str = "", include_text: bool = Fal
             is_recent = (datetime.utcnow() - dt_obj).days <= 30
         except Exception:
             pass
+    cc = getattr(law, "country_code", "YE") or "YE"
+    cat_map = get_categories_for_country(cc)
     return {
         "id": law.id,
         "title": law.title,
         "law_type": law.law_type,
         "category": law.category,
-        "category_name": LEGAL_CATEGORIES.get(law.category, "قوانين ولوائح يمنية أخرى"),
+        "category_name": cat_map.get(law.category, cat_map.get("other_yemeni_law", "أخرى")),
         "law_number": law.law_number or "",
         "issue_year": law.issue_year or "",
         "source_reference": law.source_reference or "",
@@ -155,9 +158,10 @@ async def laws_summary(
     )
     counts = {cat: cnt for cat, cnt in rows}
     total = sum(counts.values())
+    country_cats = get_categories_for_country(target_country)
     categories = [
         {"key": key, "label": label, "count": counts.get(key, 0)}
-        for key, label in LEGAL_CATEGORIES.items()
+        for key, label in country_cats.items()
     ]
     return {"success": True, "country": target_country, "total": total, "categories": categories}
 
