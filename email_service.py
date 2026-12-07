@@ -181,3 +181,29 @@ def send_otp_email(to_email: str, otp_code: str, purpose: str = "forgot_password
         """
 
     return send_email(to_email, subject, body_html)
+
+
+def build_subscription_confirmation_html(
+    office_name: str,
+    tier_name: str,
+    end_date_str: str,
+    note: str = "",
+) -> str:
+    """بناء قالب رسالة تأكيد تفعيل أو تجديد الاشتراك بهوية منصة وزيرك."""
+    extra_note = f'<p style="color: #334155; font-size: 14px;">{note}</p>' if note else ""
+    return f"""
+    <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 540px; margin: auto; padding: 24px; background: #ffffff; border-radius: 14px; border: 1px solid #e2e8f0;">
+        <h2 style="color: #059669; text-align: center;">✅ تم تأكيد وتفعيل اشتراكك في منصة وزيرك</h2>
+        <p style="color: #334155; font-size: 15px;">عزيزنا مشترك <strong>{office_name}</strong>،</p>
+        <p style="color: #334155; font-size: 15px;">تم تفعيل/تجديد باقتكم بنجاح: <strong style="color: #1d4ed8;">{tier_name}</strong>.</p>
+        {extra_note}
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 14px; text-align: center; margin: 18px 0;">
+            <span style="color: #166534; font-size: 15px;">تاريخ انتهاء الاشتراك: <strong>{end_date_str}</strong></span>
+        </div>
+        <div style="text-align: center; margin: 18px 0;">
+            <a href="https://waziruk.tech/dashboard" style="display: inline-block; background: #1d4ed8; color: #ffffff; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold;">الدخول إلى لوحة المكتب</a>
+        </div>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
+        <p style="color: #94a3b8; font-size: 12px; text-align: center;">منصة وزيرك - نظام إدارة مكاتب المحاماة السحابي</p>
+    </div>
+    """

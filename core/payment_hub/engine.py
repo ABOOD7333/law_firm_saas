@@ -529,6 +529,34 @@ def process_payment(
         details={"transaction_id": txn_id, "amount": amount_paid, "currency": curr, "activation": activation_note},
         ip_address=ip_address,
     )
+    if inv.invoice_type == "subscription_renewal":
+        try:
+            owner_u = None
+            if office.owner_user_id:
+                owner_u = db.query(AccessProfiles).filter(AccessProfiles.id == office.owner_user_id).first()
+            if not owner_u:
+                owner_u = db.query(AccessProfiles).filter(
+                    AccessProfiles.office_id == office.id,
+                    AccessProfiles.role != "موكل",
+                    AccessProfiles.email.isnot(None),
+                ).order_by(AccessProfiles.id.asc()).first()
+            if owner_u and owner_u.email and "@" in owner_u.email:
+                import threading
+                from email_service import send_email, build_subscription_confirmation_html
+                tier_name = get_tier(inv.plan_id)["name_ar"]
+                html_content = build_subscription_confirmation_html(
+                    office_name=office.name,
+                    tier_name=tier_name,
+                    end_date_str=(office.subscription_end or "")[:10],
+                    note=f"تم تأكيد السداد الإلكتروني (فاتورة رقم: {inv.invoice_no}).",
+                )
+                threading.Thread(
+                    target=send_email,
+                    args=(owner_u.email, f"تأكيد تفعيل اشتراكك ({tier_name}) - منصة وزيرك", html_content, "منصة وزيرك"),
+                    daemon=True,
+                ).start()
+        except Exception:
+            pass
     return response_payload
 
 

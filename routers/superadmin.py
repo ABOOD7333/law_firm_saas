@@ -251,12 +251,38 @@ async def set_office_tier(office_id: int, request: Request, db: Session = Depend
         if tier_id == "lifetime":
             office.subscription_end = (now + timedelta(days=3650)).strftime("%Y-%m-%d %H:%M:%S")
         elif tier_id == "trial":
-            office.subscription_end = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
+            office.subscription_end = (now + timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
         else:
             office.subscription_end = (now + timedelta(days=months * 30)).strftime("%Y-%m-%d %H:%M:%S")
             
         db.commit()
         tier_info = get_tier(tier_id)
+        try:
+            owner_user = None
+            if office.owner_user_id:
+                owner_user = db.query(AccessProfiles).filter(AccessProfiles.id == office.owner_user_id).first()
+            if not owner_user:
+                owner_user = db.query(AccessProfiles).filter(
+                    AccessProfiles.office_id == office.id,
+                    AccessProfiles.role != "موكل",
+                    AccessProfiles.email.isnot(None),
+                ).order_by(AccessProfiles.id.asc()).first()
+            if owner_user and owner_user.email and "@" in owner_user.email:
+                from email_service import send_email_async, build_subscription_confirmation_html
+                import asyncio
+                html_content = build_subscription_confirmation_html(
+                    office_name=office.name,
+                    tier_name=tier_info["name_ar"],
+                    end_date_str=office.subscription_end[:10],
+                )
+                asyncio.create_task(send_email_async(
+                    owner_user.email,
+                    f"تأكيد تفعيل اشتراكك ({tier_info['name_ar']}) - منصة وزيرك",
+                    html_content,
+                    sender_name="منصة وزيرك",
+                ))
+        except Exception:
+            pass
         app_logger.info(f"SUPERADMIN_TIER | Office {office.id} tier set to {tier_id} (+{months}m) by user {user.id}")
         return JSONResponse({
             "success": True,
@@ -412,7 +438,7 @@ async def fix_subscriptions(request: Request, db: Session = Depends(get_db), use
         
     try:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        trial_end = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
+        trial_end = (now + timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
         
         offices = db.query(LawOffices).all()
         updated_count = 0
@@ -524,18 +550,21 @@ async def approve_payment(payment_id: int, request: Request, db: Session = Depen
             # Send Email
             if office_owner and office_owner.email:
                 try:
-                    from email_service import send_email_async
+                    from email_service import send_email_async, build_subscription_confirmation_html
                     import asyncio
                     tier_info = get_tier(tier_key)
-                    html_content = f"""
-                    <div dir="rtl" style="font-family: Arial, sans-serif;">
-                        <h2 style="color: #10b981;">✅ تم تفعيل اشتراكك بنجاح في LawSaaS</h2>
-                        <p>عزيزنا المشترك، تم تأكيد عملية الدفع عبر حاسب بنك الكريمي وتفعيل باقتك: <strong>{tier_info['name_ar']}</strong>.</p>
-                        <p>تاريخ انتهاء الاشتراك: <strong>{office.subscription_end[:10]}</strong></p>
-                        <p>شكراً لثقتكم بنا.</p>
-                    </div>
-                    """
-                    asyncio.create_task(send_email_async(office_owner.email, "تم تفعيل اشتراكك - LawSaaS", html_content))
+                    html_content = build_subscription_confirmation_html(
+                        office_name=office.name,
+                        tier_name=tier_info["name_ar"],
+                        end_date_str=office.subscription_end[:10],
+                        note="تم تأكيد عملية الدفع عبر حاسب بنك الكريمي وتفعيل باقتكم بنجاح.",
+                    )
+                    asyncio.create_task(send_email_async(
+                        office_owner.email,
+                        f"تأكيد تفعيل اشتراكك ({tier_info['name_ar']}) - منصة وزيرك",
+                        html_content,
+                        sender_name="منصة وزيرك",
+                    ))
                 except Exception:
                     pass
                     

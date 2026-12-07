@@ -3783,7 +3783,7 @@ async def api_verify_register_otp(request: Request, db: Session = Depends(get_db
 
         # datetime already imported above
 
-        sub_end = (datetime.now(timezone.utc) + timedelta(days=14)).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
+        sub_end = (datetime.now(timezone.utc) + timedelta(days=30)).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
 
         office_name = f"مكتب {pending_user['name']}" if pending_user['role'] in ['صاحب مكتب', 'محامي'] else f"حساب {pending_user['name']}"
 
