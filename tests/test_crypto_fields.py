@@ -53,6 +53,18 @@ class TestFieldLevelEncryption(unittest.TestCase):
         self.assertEqual(decrypt_field(enc1), test_id)
         self.assertEqual(decrypt_field(enc2), test_id)
 
+    def test_prefix_looking_user_input_is_encrypted(self):
+        value = f"{PREFIX}not-a-valid-ciphertext"
+        encrypted = encrypt_field(value)
+        self.assertNotEqual(encrypted, value)
+        self.assertEqual(decrypt_field(encrypted), value)
+
+    def test_tampered_ciphertext_fails_closed(self):
+        encrypted = encrypt_field("sensitive")
+        tampered = encrypted[:-2] + "AA"
+        with self.assertRaises(ValueError):
+            decrypt_field(tampered)
+
     def test_backward_compatibility_plaintext(self):
         """التأكد من قراءة البيانات السابقة غير المشفرة دون أخطاء"""
         plain = "2099887766"
