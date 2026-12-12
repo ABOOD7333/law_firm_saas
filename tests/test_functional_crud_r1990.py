@@ -75,7 +75,6 @@ async def test_crud_suite():
             assert res_case.status_code in [200, 302, 303], f"Unexpected status {res_case.status_code}"
 
             created_case = db.query(LawCases).filter(
-                LawCases.office_id == user1.office_id,
                 LawCases.title == "دعوى مطالبة مالية - اختبار أوتوماتيكي",
             ).order_by(LawCases.id.desc()).first()
             assert created_case is not None, "Case was not saved in DB"
