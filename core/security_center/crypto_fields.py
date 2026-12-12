@@ -110,9 +110,9 @@ def decrypt_field(stored_value: Optional[str]) -> Optional[str]:
         ciphertext = raw[NONCE_LENGTH:]
         decrypted_bytes = cipher.decrypt(nonce, ciphertext, None)
         return decrypted_bytes.decode("utf-8")
-    except Exception as e:
-        logger.warning(f"[Crypto] Failed to decrypt field (may use different key): {e}")
-        return val_str
+    except Exception as exc:
+        logger.error("[Crypto] Failed to decrypt sensitive field (%s)", type(exc).__name__)
+        raise ValueError("Encrypted field could not be authenticated or decoded") from exc
 
 
 class EncryptedString(TypeDecorator):
