@@ -74,8 +74,10 @@ async def test_crud_suite():
             print(f"Case Add Status: {res_case.status_code}")
             assert res_case.status_code in [200, 302, 303], f"Unexpected status {res_case.status_code}"
 
-            created_client = db.query(LawClients).filter(LawClients.id == client_id).first()
-            created_case = db.query(LawCases).filter(LawCases.id == created_client.case_id).first() if created_client and created_client.case_id else None
+            created_case = db.query(LawCases).filter(
+                LawCases.office_id == user1.office_id,
+                LawCases.title == "دعوى مطالبة مالية - اختبار أوتوماتيكي",
+            ).order_by(LawCases.id.desc()).first()
             assert created_case is not None, "Case was not saved in DB"
             case_id = created_case.id
             print(f"Created Case ID: {case_id}")
