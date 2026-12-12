@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from dependencies import get_db, templates
 from database.biller_models import PaymentProviders, BillerInvoices, BillerTransactions
-from core.payment_hub.adapters import get_adapter_for_provider
+from core.payment_hub.adapters import get_adapter_for_provider, verify_provider_api_key
 from core.payment_hub.engine import (
     inquire_subscriber,
     process_payment,
@@ -54,7 +54,14 @@ async def authenticate_provider(
             detail={"status": "ERROR", "error_code": "MISSING_API_KEY", "message": "X-API-KEY header is required"}
         )
 
-    provider = db.query(PaymentProviders).filter(PaymentProviders.api_key == x_api_key.strip()).first()
+    presented_key = x_api_key.strip()
+    provider = next(
+        (
+            candidate for candidate in db.query(PaymentProviders).all()
+            if verify_provider_api_key(presented_key, candidate.api_key)
+        ),
+        None,
+    )
     if not provider:
         log_biller_audit(
             db, "AUTH_FAILED", details={"reason": "Invalid X-API-KEY"},
