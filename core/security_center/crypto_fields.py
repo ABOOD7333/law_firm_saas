@@ -32,6 +32,8 @@ def get_encryption_key() -> bytes:
     """اشتقاق مفتاح تشفير 256 بت آمن"""
     custom_key = os.getenv("FIELD_ENCRYPTION_KEY")
     if custom_key:
+        if custom_key.startswith("CHANGE_ME_"):
+            raise RuntimeError("FIELD_ENCRYPTION_KEY must be replaced with a generated key")
         if len(custom_key) == 64:
             try:
                 return bytes.fromhex(custom_key)
