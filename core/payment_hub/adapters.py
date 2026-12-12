@@ -11,6 +11,24 @@ from abc import ABC, abstractmethod
 from typing import Dict, Any, List, Optional
 
 
+_API_KEY_HASH_PREFIX = "sha256$"
+
+
+def hash_provider_api_key(raw_key: str) -> str:
+    """Store provider API keys as one-way SHA-256 digests (keys are high entropy)."""
+    return _API_KEY_HASH_PREFIX + hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+
+def verify_provider_api_key(raw_key: str, stored_value: str) -> bool:
+    """Compare a presented key with a digest; temporarily accept legacy plaintext rows."""
+    if not raw_key or not stored_value:
+        return False
+    if stored_value.startswith(_API_KEY_HASH_PREFIX):
+        candidate = hash_provider_api_key(raw_key)
+        return hmac.compare_digest(candidate, stored_value)
+    return hmac.compare_digest(raw_key, stored_value)
+
+
 class BasePaymentAdapter(ABC):
     """Abstract base class for all bank/wallet payment adapters."""
 
