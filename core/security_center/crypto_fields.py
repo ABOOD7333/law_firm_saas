@@ -47,8 +47,15 @@ def get_encryption_key() -> bytes:
             pass
         secret_bytes = custom_key.encode("utf-8")
     else:
-        system_secret = os.getenv("SECRET_KEY", "lawsaas_ultra_secure_enterprise_key_2026")
+        system_secret = os.getenv("SECRET_KEY")
+        if not system_secret or system_secret.startswith("CHANGE_ME_"):
+            raise RuntimeError(
+                "FIELD_ENCRYPTION_KEY or a strong SECRET_KEY must be configured"
+            )
         secret_bytes = system_secret.encode("utf-8")
+
+    if len(secret_bytes) < 32:
+        raise RuntimeError("Encryption key material must contain at least 32 bytes")
 
     hkdf = HKDF(
         algorithm=hashes.SHA256(),
@@ -75,9 +82,14 @@ def encrypt_field(plaintext: Optional[str]) -> Optional[str]:
     val_str = str(plaintext)
     if not val_str:
         return ""
-    # إذا كانت القيمة مشفرة مسبقاً، نتركها كما هي
+    # Validate existing ciphertext before trusting its prefix.
     if val_str.startswith(PREFIX):
-        return val_str
+        try:
+            decrypt_field(val_str)
+            return val_str
+        except (ValueError, RuntimeError):
+            # Prefix-like user input is treated as plaintext and encrypted.
+            pass
 
     try:
         cipher = get_cipher()
@@ -86,9 +98,9 @@ def encrypt_field(plaintext: Optional[str]) -> Optional[str]:
         ciphertext = cipher.encrypt(nonce, raw_bytes, None)
         encoded = base64.b64encode(nonce + ciphertext).decode("ascii")
         return f"{PREFIX}{encoded}"
-    except Exception as e:
-        logger.error(f"[Crypto] Failed to encrypt field: {e}")
-        return val_str
+    except Exception as exc:
+        logger.error("[Crypto] Failed to encrypt sensitive field (%s)", type(exc).__name__)
+        raise RuntimeError("Sensitive field encryption failed") from exc
 
 
 def decrypt_field(stored_value: Optional[str]) -> Optional[str]:
