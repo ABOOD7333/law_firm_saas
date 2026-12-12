@@ -87,11 +87,7 @@
                         </td>
                         <td style="padding: 12px 14px; font-family: monospace; font-weight: 700; color: #334155;">{{ p.code }}</td>
                         <td style="padding: 12px 14px;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <code style="background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; color: #0f172a;">{{ p.api_key[:20] }}...</code>
-                                <button onclick="copyBillerText('{{ p.api_key }}')" style="background: #e2e8f0; border: none; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem;" title="نسخ API Key"><i class="fa-regular fa-copy"></i></button>
-                                <button onclick="copyBillerText('{{ p.api_secret }}')" style="background: #fef3c7; color: #92400e; border: none; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem;" title="نسخ API Secret"><i class="fa-solid fa-key"></i></button>
-                            </div>
+                            <span style="color:#64748b;font-size:.8rem;">مخفية؛ تظهر مرة واحدة عند الإنشاء أو التجديد</span>
                         </td>
                         <td style="padding: 12px 14px;">
                             {% if p.is_active %}
@@ -264,7 +260,7 @@ async function submitNewProvider() {
     });
     const data = await res.json();
     if (data.success) {
-        alert(data.message + '\nAPI Key: ' + data.api_key);
+        alert(data.message + '\nAPI Key: ' + data.api_key + '\nAPI Secret: ' + data.api_secret);
         location.reload();
     } else alert(data.error || 'حدث خطأ');
 }
@@ -285,7 +281,7 @@ async function regenerateBillerKeys(id) {
     });
     const data = await res.json();
     if (data.success) {
-        alert(data.message + '\nAPI Key الجديد: ' + data.api_key);
+        alert(data.message + '\nAPI Key الجديد: ' + data.api_key + '\nAPI Secret الجديد: ' + data.api_secret);
         location.reload();
     } else alert(data.error || 'فشل التجديد');
 }

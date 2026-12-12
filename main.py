@@ -35,6 +35,12 @@ import tempfile
 
 app = FastAPI(title="LawSaaS Platform - Enterprise Legal Management", version="1.0")
 
+
+def _startup_office_cleanup_enabled() -> bool:
+    """Keep destructive startup cleanup disabled unless explicitly enabled."""
+    return os.getenv("RUN_STARTUP_OFFICE_CLEANUP", "false").lower() in ("true", "1")
+
+
 # Ensure database tables are created (critical for Railway deployment)
 init_db()
 
@@ -117,7 +123,7 @@ async def startup_event():
         print(f"[Audit Chain Warning] Failed audit chain initialization: {e}")
 
     # Direct server database cleanup on startup (guarded by env var to prevent data loss in production)
-    if os.getenv("RUN_STARTUP_OFFICE_CLEANUP", "false").lower() in ("true", "1"):
+    if _startup_office_cleanup_enabled():
         try:
             from database.database import SessionLocal, cleanup_and_keep_official_offices
             from routers.superadmin import purge_erroneous_intake_case
@@ -223,8 +229,13 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # نموذج الاستقبال العام (بدون تسجيل دخول) — يُعفى من CSRF لأنه متاح للعموم
         # [BUG-002 FIX] إعفاء مسارات /form/*/submit من CSRF
         import re as _re
-        if _re.match(r'^/form/[^/]+/submit$', request.url.path) or request.url.path.startswith("/api/v1/biller/"):
+        if (
+            request.url.path == "/api/v1/deploy-webhook"
+            or _re.match(r'^/form/[^/]+/submit$', request.url.path)
+            or request.url.path.startswith("/api/v1/biller/")
+        ):
             return await call_next(request)
+
         is_secure = (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto") == "https")
 
         if request.url.path in PRE_AUTH_PATHS:
@@ -4755,7 +4766,6 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
 
     data = await request.json()
     plan = data.get("plan")
-    amount = data.get("amount")
     transfer_ref = data.get("transfer_ref")
     receipt_base64 = data.get("receipt_base64", "")
 
@@ -4812,12 +4822,38 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
 
     req_offer_id = None
     req_bonus_days = 0
-    if plan != 'extra_seat':
-        from core.offers import get_active_offer, is_office_eligible_for_offer
+    from core.subscription_tiers import get_tier, EXTRA_SEAT_SETUP_FEE_USD
+    if plan == 'extra_seat':
+        amount = float(EXTRA_SEAT_SETUP_FEE_USD)
+    else:
+        from core.offers import (
+            get_active_offer,
+            is_office_eligible_for_offer,
+            apply_offer_to_usd,
+        )
+        if plan in ('monthly', 'yearly'):
+            billing_cycle = plan
+            plan_key = str(getattr(office, "subscription_plan", "solo") or "solo").lower()
+            if plan_key not in ("solo", "pro", "enterprise"):
+                plan_key = "solo"
+        elif plan.endswith('_yearly'):
+            billing_cycle = "yearly"
+            plan_key = plan[:-7]
+        elif plan.endswith('_monthly'):
+            billing_cycle = "monthly"
+            plan_key = plan[:-8]
+        else:
+            billing_cycle = "monthly"
+            plan_key = plan
+
+        tier = get_tier(plan_key)
+        amount = float(tier["price_yearly_usd"] if billing_cycle == "yearly" else tier["price_monthly_usd"])
         active_offer = get_active_offer(db)
         if is_office_eligible_for_offer(db, office.id, active_offer):
             req_offer_id = active_offer["id"]
             req_bonus_days = int(active_offer.get("bonus_days") or 0)
+            amount = float(apply_offer_to_usd(amount, active_offer, plan_key))
+        amount = round(amount, 2)
 
     new_req = PaymentRequest(
         office_id=office.id,
@@ -4920,24 +4956,35 @@ async def github_deploy_webhook(request: Request):
     import os
     from fastapi.responses import JSONResponse as _J
 
-    webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET", "lawsaas_deploy_secret_2026")
+    webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET")
     signature_header = request.headers.get("X-Hub-Signature-256")
+    event_type = request.headers.get("X-GitHub-Event")
+
+    if not webhook_secret:
+        return _J({"success": False, "error": "Webhook is not configured"}, status_code=503)
+    if not signature_header or not event_type:
+        return _J({"success": False, "error": "Missing webhook authentication"}, status_code=403)
 
     body_bytes = await request.body()
+    expected_sig = "sha256=" + hmac.new(
+        webhook_secret.encode("utf-8"),
+        body_bytes,
+        hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature_header, expected_sig):
+        return _J({"success": False, "error": "Invalid signature"}, status_code=403)
 
-    if signature_header:
-        # التحقق من التوقيع الأمني
-        expected_sig = "sha256=" + hmac.new(
-            webhook_secret.encode("utf-8"),
-            body_bytes,
-            hashlib.sha256
-        ).hexdigest()
-        if not hmac.compare_digest(signature_header, expected_sig):
-            return _J({"success": False, "error": "Invalid signature"}, status_code=403)
-
-    event_type = request.headers.get("X-GitHub-Event", "push")
     if event_type == "ping":
         return _J({"success": True, "message": "Pong! Webhook connected successfully."})
+    if event_type != "push":
+        return _J({"success": True, "message": "Event ignored"})
+
+    try:
+        payload = await request.json()
+    except Exception:
+        return _J({"success": False, "error": "Invalid JSON payload"}, status_code=400)
+    if payload.get("ref") != "refs/heads/main":
+        return _J({"success": True, "message": "Push ignored"})
 
     # تشغيل سكربت النشر الآلي deploy.sh
     script_path = os.path.join(os.path.dirname(__file__), "deploy.sh")

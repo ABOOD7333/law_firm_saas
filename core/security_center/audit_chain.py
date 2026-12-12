@@ -38,9 +38,11 @@ def get_audit_hmac_key() -> bytes:
     if _cached_hmac_key is not None:
         return _cached_hmac_key
 
-    custom_key = os.getenv("AUDIT_CHAIN_KEY")
-    if not custom_key:
-        custom_key = os.getenv("SECRET_KEY", "lawsaas_ultra_secure_enterprise_key_2026")
+    custom_key = os.getenv("AUDIT_CHAIN_KEY") or os.getenv("SECRET_KEY")
+    if not custom_key or custom_key.startswith("CHANGE_ME_"):
+        raise RuntimeError("AUDIT_CHAIN_KEY or a strong SECRET_KEY must be configured")
+    if len(custom_key.encode("utf-8")) < 32:
+        raise RuntimeError("Audit chain key material must contain at least 32 bytes")
 
     hkdf = HKDF(
         algorithm=hashes.SHA256(),

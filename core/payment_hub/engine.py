@@ -25,6 +25,7 @@ from database.biller_models import (
     BillerTransactions,
     BillerAuditLogs,
 )
+from core.payment_hub.adapters import hash_provider_api_key
 from core.subscription_tiers import (
     get_tier,
     get_disabled_modules_for_tier,
@@ -625,7 +626,7 @@ def seed_default_providers(db: Session):
                 adapter_type=item["adapter_type"],
                 is_active=item["is_active"],
                 is_sandbox=item["is_sandbox"],
-                api_key=f"wzk_{item['code']}_{secrets.token_hex(12)}",
+                api_key=hash_provider_api_key(f"wzk_{item['code']}_{secrets.token_hex(32)}"),
                 api_secret=f"sec_{secrets.token_hex(24)}",
                 default_currency=item["default_currency"],
                 notes=item["notes"],

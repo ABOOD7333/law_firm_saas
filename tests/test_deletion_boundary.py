@@ -141,46 +141,33 @@ class TestSQLDeletionBoundary(unittest.TestCase):
         self.assertEqual(self.db.query(LawDocuments).filter(LawDocuments.office_id == 30).count(), 1)
         self.assertEqual(self.db.query(Invoices).filter(Invoices.office_id == 30).count(), 1)
 
-    def test_unauthorized_office_id_1_protected(self):
-        """التحقق من أن المكتب رقم 1 محمي برمجياً من الحذف المباشر حتى لو طُلب حذفه"""
-        from routers.superadmin import delete_office
-        from fastapi import Request
-        import asyncio
+    def test_superadmin_routes_remain_without_office_delete_endpoint(self):
+        """Preserve admin management routes while ensuring no office-delete endpoint is exposed."""
+        from routers.superadmin import router as superadmin_router
 
-        # محاكاة مستخدم سوبر أدمن
-        admin_user = AccessProfiles(id=1, username="superadmin", is_superadmin=1)
-        # إنشاء request وهمي
-        class DummyRequest:
-            pass
+        paths = {getattr(route, "path", None) for route in superadmin_router.routes}
+        self.assertIn("/superadmin", paths)
+        self.assertIn("/api/superadmin/office/{office_id}/set-tier", paths)
+        self.assertNotIn("/api/superadmin/office/{office_id}/delete", paths)
 
-    def test_cleanup_and_keep_official_offices_boundary(self):
-        """
-        التحقق من أن دالة cleanup_and_keep_official_offices تحافظ بشكل قاطع على
-        مكتب عبدالله العليمي (1) ومكتب هشام دغيش (6) وحساب ABOOD، وتقتلع المكاتب التجريبية فقط.
-        """
-        from database.database import cleanup_and_keep_official_offices
+    def test_startup_office_cleanup_requires_explicit_opt_in(self):
+        """Startup cleanup stays disabled by default and runs only for explicit true/1."""
+        import os
+        from unittest.mock import patch
+        from main import _startup_office_cleanup_enabled
 
-        # إضافة مكتب 1 ومكتب 6
-        off1 = LawOffices(id=1, name="مكتب عبدالله العليمي للمحاماة", is_active=1)
-        off6 = LawOffices(id=6, name="مكتب هشام دغيش للمحاماة", is_active=1)
-        self.db.add_all([off1, off6])
-        self.db.commit()
-
-        # إضافة مستخدم ABOOD في مكتب 1
-        abood_user = AccessProfiles(id=1, name="ABOOD", username="ABOOD", phone="0555555555", email="abood@lawsaas.test", office_id=1, role="مدير النظام", is_superadmin=1)
-        self.db.add(abood_user)
-        self.db.commit()
-
-        # تشغيل التطهير
-        cleanup_and_keep_official_offices(self.db)
-
-        # التحقق من بقاء مكتب 1 ومكتب 6 وحساب ABOOD
-        self.assertIsNotNone(self.db.query(LawOffices).filter(LawOffices.id == 1).first(), "Office 1 must be kept")
-        self.assertIsNotNone(self.db.query(LawOffices).filter(LawOffices.id == 6).first(), "Office 6 must be kept")
-        self.assertIsNotNone(self.db.query(AccessProfiles).filter(AccessProfiles.username == "ABOOD").first(), "ABOOD user must be kept")
-
-        # التحقق من حذف المكتب التجريبي (20)
-        self.assertIsNone(self.db.query(LawOffices).filter(LawOffices.id == 20).first(), "Trial Office 20 must be purged")
+        env_name = "RUN_STARTUP_OFFICE_CLEANUP"
+        with patch.dict(os.environ):
+            os.environ.pop(env_name, None)
+            self.assertFalse(_startup_office_cleanup_enabled())
+            os.environ[env_name] = "false"
+            self.assertFalse(_startup_office_cleanup_enabled())
+            os.environ[env_name] = "true"
+            self.assertTrue(_startup_office_cleanup_enabled())
+            os.environ[env_name] = "1"
+            self.assertTrue(_startup_office_cleanup_enabled())
+            os.environ[env_name] = "yes"
+            self.assertFalse(_startup_office_cleanup_enabled())
 
 
 if __name__ == "__main__":

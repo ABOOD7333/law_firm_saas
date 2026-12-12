@@ -12,6 +12,7 @@ from typing import Optional
 from sqlalchemy import Integer, Text, ForeignKey, REAL, CheckConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 from database.models import Base
+from core.security_center.crypto_fields import EncryptedText
 
 
 class PaymentProviders(Base):
@@ -25,7 +26,7 @@ class PaymentProviders(Base):
     is_active: Mapped[int] = mapped_column(Integer, CheckConstraint('is_active IN (0, 1)'), nullable=False, server_default=text('1'))
     is_sandbox: Mapped[int] = mapped_column(Integer, CheckConstraint('is_sandbox IN (0, 1)'), nullable=False, server_default=text('0'))
     api_key: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    api_secret: Mapped[str] = mapped_column(Text, nullable=False)
+    api_secret: Mapped[str] = mapped_column(EncryptedText, nullable=False)
     default_currency: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'AUTO'"))
     webhook_url: Mapped[Optional[str]] = mapped_column(Text)
     allowed_ips: Mapped[Optional[str]] = mapped_column(Text)

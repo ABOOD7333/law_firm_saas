@@ -3,6 +3,11 @@ import os
 import sys
 from datetime import datetime, timedelta
 
+# Synthetic deterministic keys for isolated CI tests only; never use in production.
+os.environ.setdefault("FIELD_ENCRYPTION_KEY", "a" * 64)
+os.environ.setdefault("AUDIT_CHAIN_KEY", "b" * 64)
+os.environ.setdefault("SECRET_KEY", "c" * 64)
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import pytest

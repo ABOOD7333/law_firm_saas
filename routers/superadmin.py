@@ -615,6 +615,7 @@ async def add_biller_provider(request: Request, db: Session = Depends(get_db), u
         return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
     try:
         import secrets
+        from core.payment_hub.adapters import hash_provider_api_key
         from database.biller_models import PaymentProviders
         data = await request.json()
         code = str(data.get("code", "")).strip().lower().replace(" ", "_")
@@ -631,6 +632,8 @@ async def add_biller_provider(request: Request, db: Session = Depends(get_db), u
         if exists:
             return JSONResponse({"success": False, "error": "رمز المزود مسجل مسبقاً"}, status_code=400)
 
+        generated_api_key = f"wzk_{code}_{secrets.token_hex(32)}"
+        generated_api_secret = f"sec_{secrets.token_hex(24)}"
         prov = PaymentProviders(
             code=code,
             name_ar=name_ar,
@@ -638,8 +641,8 @@ async def add_biller_provider(request: Request, db: Session = Depends(get_db), u
             adapter_type=adapter_type,
             is_active=1,
             is_sandbox=0,
-            api_key=f"wzk_{code}_{secrets.token_hex(12)}",
-            api_secret=f"sec_{secrets.token_hex(24)}",
+            api_key=hash_provider_api_key(generated_api_key),
+            api_secret=generated_api_secret,
             default_currency=default_currency,
             notes=notes,
         )
@@ -648,8 +651,8 @@ async def add_biller_provider(request: Request, db: Session = Depends(get_db), u
         return JSONResponse({
             "success": True,
             "message": f"تم إضافة مزود الدفع '{name_ar}' وتوليد مفاتيح الربط بنجاح",
-            "api_key": prov.api_key,
-            "api_secret": prov.api_secret,
+            "api_key": generated_api_key,
+            "api_secret": generated_api_secret,
         })
     except Exception as e:
         db.rollback()
@@ -681,17 +684,20 @@ async def regenerate_biller_keys(provider_id: int, db: Session = Depends(get_db)
     if not user or not is_superadmin(user):
         return JSONResponse({"success": False, "error": "غير مصرح لك"}, status_code=403)
     import secrets
+    from core.payment_hub.adapters import hash_provider_api_key
     from database.biller_models import PaymentProviders
     prov = db.query(PaymentProviders).filter(PaymentProviders.id == provider_id).first()
     if not prov:
         return JSONResponse({"success": False, "error": "المزود غير موجود"}, status_code=404)
-    prov.api_key = f"wzk_{prov.code}_{secrets.token_hex(12)}"
-    prov.api_secret = f"sec_{secrets.token_hex(24)}"
+    generated_api_key = f"wzk_{prov.code}_{secrets.token_hex(32)}"
+    generated_api_secret = f"sec_{secrets.token_hex(24)}"
+    prov.api_key = hash_provider_api_key(generated_api_key)
+    prov.api_secret = generated_api_secret
     db.commit()
     return JSONResponse({
         "success": True,
-        "api_key": prov.api_key,
-        "api_secret": prov.api_secret,
+        "api_key": generated_api_key,
+        "api_secret": generated_api_secret,
         "message": f"تم تجديد مفاتيح الأمان لمزود ({prov.name_ar}) بنجاح"
     })
 

@@ -4,9 +4,9 @@
 # ================================================
 
 # --- Framework الأساسي ---
-fastapi==0.115.12
+fastapi==0.168.0
 uvicorn[standard]==0.34.2
-python-multipart==0.0.20
+python-multipart==0.0.34
 
 # --- قاعدة البيانات ---
 sqlalchemy==2.0.40
@@ -28,7 +28,7 @@ python-dotenv==1.1.0
 
 # --- Security ---
 # مدمج مع Python (hashlib, hmac, secrets)
-cryptography>=42.0.8,<47.0.0
+cryptography>=51.0.1,<52.0.0
 
 # --- Production Servers ---
 gunicorn==21.2.0
