@@ -132,11 +132,14 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verify application schema migrations on an isolated SQLite database
+      - name: Verify schema and provider credential migration on isolated SQLite
         run: |
           python - <<'PY'
-          from sqlalchemy import inspect
-          from database.database import Base, engine, init_db
+          from sqlalchemy import inspect, text
+          from database.database import Base, SessionLocal, engine, init_db
+          from core.payment_hub.adapters import verify_provider_api_key
+          from core.security_center.crypto_fields import PREFIX, decrypt_field
+          from scripts.migrate_payment_provider_credentials import migrate_provider_credentials
 
           init_db()
           expected = set(Base.metadata.tables)
@@ -144,8 +147,36 @@ jobs:
           missing = sorted(expected - actual)
           if missing:
               raise SystemExit(f"Missing application tables: {missing}")
-          print(f"Verified {len(expected)} application tables on isolated SQLite.")
+
+          legacy_key = "migration-ci-provider-key"
+          legacy_secret = "migration-ci-provider-secret"
+          with SessionLocal() as db:
+              db.execute(
+                  text("INSERT INTO payment_providers "
+                       "(code, name_ar, name_en, api_key, api_secret) "
+                       "VALUES (:code, :name_ar, :name_en, :api_key, :api_secret)"),
+                  {"code": "migration_ci", "name_ar": "CI", "name_en": "CI",
+                   "api_key": legacy_key, "api_secret": legacy_secret},
+              )
+              db.commit()
+              result = migrate_provider_credentials(db, apply=True)
+              db.commit()
+              stored = db.execute(
+                  text("SELECT api_key, api_secret FROM payment_providers WHERE code = 'migration_ci'")
+              ).one()
+              if not stored.api_key.startswith("sha256$"):
+                  raise SystemExit("Provider API key was not hashed.")
+              if not stored.api_secret.startswith(PREFIX):
+                  raise SystemExit("Provider API secret was not encrypted.")
+              if not verify_provider_api_key(legacy_key, stored.api_key):
+                  raise SystemExit("Migrated API key no longer authenticates.")
+              if decrypt_field(stored.api_secret) != legacy_secret:
+                  raise SystemExit("Migrated HMAC secret failed decryption.")
+              if result["rows_updated"] != 1:
+                  raise SystemExit(f"Unexpected migration result: {result}")
+          print(f"Verified schema and credential migration for {len(expected)} tables.")
           PY
         env:
           DATABASE_URL: ${{ env.DATABASE_URL }}
+          FIELD_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
 
