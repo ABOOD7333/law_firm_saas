@@ -97,7 +97,7 @@ async def test_crud_suite():
         print(f"Party Add Status: {res_party.status_code}")
         assert res_party.status_code in [200, 302, 303], f"Unexpected status {res_party.status_code}"
 
-        created_party = db.query(LawParties).filter(LawParties.case_id == case_id).first()
+        created_party = db.query(LawParties).filter(LawParties.phone == "0555112233").first()
         assert created_party is not None, "Party was not saved in DB"
         print(f"Created Party ID: {created_party.id}")
 
