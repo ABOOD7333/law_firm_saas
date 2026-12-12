@@ -4760,7 +4760,6 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
 
     data = await request.json()
     plan = data.get("plan")
-    amount = data.get("amount")
     transfer_ref = data.get("transfer_ref")
     receipt_base64 = data.get("receipt_base64", "")
 
@@ -4817,12 +4816,38 @@ async def api_subscription_checkout(request: Request, db: Session = Depends(get_
 
     req_offer_id = None
     req_bonus_days = 0
-    if plan != 'extra_seat':
-        from core.offers import get_active_offer, is_office_eligible_for_offer
+    from core.subscription_tiers import get_tier, EXTRA_SEAT_SETUP_FEE_USD
+    if plan == 'extra_seat':
+        amount = float(EXTRA_SEAT_SETUP_FEE_USD)
+    else:
+        from core.offers import (
+            get_active_offer,
+            is_office_eligible_for_offer,
+            apply_offer_to_usd,
+        )
+        if plan in ('monthly', 'yearly'):
+            billing_cycle = plan
+            plan_key = str(getattr(office, "subscription_plan", "solo") or "solo").lower()
+            if plan_key not in ("solo", "pro", "enterprise"):
+                plan_key = "solo"
+        elif plan.endswith('_yearly'):
+            billing_cycle = "yearly"
+            plan_key = plan[:-7]
+        elif plan.endswith('_monthly'):
+            billing_cycle = "monthly"
+            plan_key = plan[:-8]
+        else:
+            billing_cycle = "monthly"
+            plan_key = plan
+
+        tier = get_tier(plan_key)
+        amount = float(tier["price_yearly_usd"] if billing_cycle == "yearly" else tier["price_monthly_usd"])
         active_offer = get_active_offer(db)
         if is_office_eligible_for_offer(db, office.id, active_offer):
             req_offer_id = active_offer["id"]
             req_bonus_days = int(active_offer.get("bonus_days") or 0)
+            amount = float(apply_offer_to_usd(amount, active_offer, plan_key))
+        amount = round(amount, 2)
 
     new_req = PaymentRequest(
         office_id=office.id,
