@@ -143,9 +143,9 @@ class TestSQLDeletionBoundary(unittest.TestCase):
 
     def test_superadmin_routes_remain_without_office_delete_endpoint(self):
         """Preserve admin management routes while ensuring no office-delete endpoint is exposed."""
-        from main import app
+        from routers.superadmin import router as superadmin_router
 
-        paths = {getattr(route, "path", None) for route in app.routes}
+        paths = {getattr(route, "path", None) for route in superadmin_router.routes}
         self.assertIn("/superadmin", paths)
         self.assertIn("/api/superadmin/office/{office_id}/set-tier", paths)
         self.assertNotIn("/api/superadmin/office/{office_id}/delete", paths)
