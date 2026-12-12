@@ -83,16 +83,16 @@ async def test_crud_suite():
             ).first()
             assert created_case is not None, "Case was not saved in the test database"
 
+            party_name = f"CI test party {run_id}"
             party_data = {
-                "case_id": str(created_case.id),
-                "name": f"CI test party {run_id}",
+                "name": party_name,
                 "role_key": "defendant",
                 "party_type": "individual",
             }
             response = await client.post("/parties/add", data=party_data, cookies=cookies, headers=headers)
             assert response.status_code in [200, 302, 303]
             assert db.query(LawParties).filter(
-                LawParties.case_id == created_case.id,
+                LawParties.name == party_name,
                 LawParties.office_id == office.id,
             ).first() is not None, "Party was not saved in the test database"
 
