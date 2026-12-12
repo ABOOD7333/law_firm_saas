@@ -225,10 +225,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         import re as _re
         if (
             request.url.path == "/api/v1/deploy-webhook"
-            or request.url.path.startswith("/api/v1/biller/")
-            or (request.url.path.startswith("/form/") and request.url.path.endswith("/submit"))
-        ):
-            return await call_next(request)
+            or _re.match(r'^/form/[^/]+/submit
         is_secure = (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto") == "https")
 
         if request.url.path in PRE_AUTH_PATHS:
