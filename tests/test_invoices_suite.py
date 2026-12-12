@@ -51,7 +51,7 @@ async def test_invoices_full_suite():
         page_res = await client.get("/accounting/invoices", cookies=cookies)
         assert page_res.status_code == 200
         assert "الفوترة الإلكترونية" in page_res.text
-        assert "إجمالي المفوتر" in page_res.text
+        assert "إجمالي الفواتير" in page_res.text
 
         # 3. Create an Invoice
         payload = {
