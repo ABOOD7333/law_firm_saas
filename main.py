@@ -4920,24 +4920,35 @@ async def github_deploy_webhook(request: Request):
     import os
     from fastapi.responses import JSONResponse as _J
 
-    webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET", "lawsaas_deploy_secret_2026")
+    webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET")
     signature_header = request.headers.get("X-Hub-Signature-256")
+    event_type = request.headers.get("X-GitHub-Event")
+
+    if not webhook_secret:
+        return _J({"success": False, "error": "Webhook is not configured"}, status_code=503)
+    if not signature_header or not event_type:
+        return _J({"success": False, "error": "Missing webhook authentication"}, status_code=403)
 
     body_bytes = await request.body()
+    expected_sig = "sha256=" + hmac.new(
+        webhook_secret.encode("utf-8"),
+        body_bytes,
+        hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature_header, expected_sig):
+        return _J({"success": False, "error": "Invalid signature"}, status_code=403)
 
-    if signature_header:
-        # التحقق من التوقيع الأمني
-        expected_sig = "sha256=" + hmac.new(
-            webhook_secret.encode("utf-8"),
-            body_bytes,
-            hashlib.sha256
-        ).hexdigest()
-        if not hmac.compare_digest(signature_header, expected_sig):
-            return _J({"success": False, "error": "Invalid signature"}, status_code=403)
-
-    event_type = request.headers.get("X-GitHub-Event", "push")
     if event_type == "ping":
         return _J({"success": True, "message": "Pong! Webhook connected successfully."})
+    if event_type != "push":
+        return _J({"success": True, "message": "Event ignored"})
+
+    try:
+        payload = await request.json()
+    except Exception:
+        return _J({"success": False, "error": "Invalid JSON payload"}, status_code=400)
+    if payload.get("ref") != "refs/heads/main":
+        return _J({"success": True, "message": "Push ignored"})
 
     # تشغيل سكربت النشر الآلي deploy.sh
     script_path = os.path.join(os.path.dirname(__file__), "deploy.sh")
