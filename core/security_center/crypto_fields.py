@@ -105,9 +105,9 @@ def decrypt_field(stored_value: Optional[str]) -> Optional[str]:
     try:
         cipher = get_cipher()
         payload = val_str[len(PREFIX):]
-        raw = base64.b64decode(payload)
-        if len(raw) < NONCE_LENGTH:
-            return val_str
+        raw = base64.b64decode(payload, validate=True)
+        if len(raw) < NONCE_LENGTH + 16:
+            raise ValueError("Encrypted field payload is too short")
         nonce = raw[:NONCE_LENGTH]
         ciphertext = raw[NONCE_LENGTH:]
         decrypted_bytes = cipher.decrypt(nonce, ciphertext, None)
