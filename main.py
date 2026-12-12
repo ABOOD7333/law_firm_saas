@@ -4955,7 +4955,7 @@ async def github_deploy_webhook(request: Request):
     if payload.get("ref") != "refs/heads/main":
         return _J({"success": True, "message": "Push ignored"})
 
-    # تشغيل سكربت النشر الآلي deploy.sh    # تشغيل سكربت النشر الآلي deploy.sh
+    # تشغيل سكربت النشر الآلي deploy.sh
     script_path = os.path.join(os.path.dirname(__file__), "deploy.sh")
     if os.path.exists(script_path):
         try:
