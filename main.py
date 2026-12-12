@@ -35,6 +35,12 @@ import tempfile
 
 app = FastAPI(title="LawSaaS Platform - Enterprise Legal Management", version="1.0")
 
+
+def _startup_office_cleanup_enabled() -> bool:
+    """Keep destructive startup cleanup disabled unless explicitly enabled."""
+    return os.getenv("RUN_STARTUP_OFFICE_CLEANUP", "false").lower() in ("true", "1")
+
+
 # Ensure database tables are created (critical for Railway deployment)
 init_db()
 
@@ -117,7 +123,7 @@ async def startup_event():
         print(f"[Audit Chain Warning] Failed audit chain initialization: {e}")
 
     # Direct server database cleanup on startup (guarded by env var to prevent data loss in production)
-    if os.getenv("RUN_STARTUP_OFFICE_CLEANUP", "false").lower() in ("true", "1"):
+    if _startup_office_cleanup_enabled():
         try:
             from database.database import SessionLocal, cleanup_and_keep_official_offices
             from routers.superadmin import purge_erroneous_intake_case
