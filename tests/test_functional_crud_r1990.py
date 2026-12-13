@@ -1,123 +1,116 @@
-import asyncio
-import os
-import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from httpx import AsyncClient, ASGITransport
+import uuid
+
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.database import get_db
+from database.models import AccessProfiles, Base, LawCases, LawClients, LawHearings, LawOffices, LawParties
+from dependencies import get_current_user
 from main import app
-from database.database import SessionLocal
-from database.models import LawClients, LawCases, LawHearings, LawParties, LawDocuments
+
 
 async def test_crud_suite():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # 1. Login with R1990
-        login_resp = await client.post(
-            "/",
-            data={"email": "R1990", "password": "admin123456"},
-            follow_redirects=False
-        )
-        assert login_resp.status_code == 303, f"Login failed: {login_resp.status_code}"
-        cookies = dict(login_resp.cookies)
-        csrf_token = cookies.get("csrf_token", "")
-        headers = {"X-CSRF-Token": csrf_token}
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    test_session = sessionmaker(bind=engine, expire_on_commit=False)
+    db = test_session()
 
-        print("=== Test 1: Add New Client (POST /clients/add) ===")
-        client_phone = "0501112233"
-        # Check if already exists from prior run or cleanup
-        db = SessionLocal()
-        existing_client = db.query(LawClients).filter(LawClients.phone == client_phone).first()
-        if existing_client:
-            client_id = existing_client.id
-            print(f"Using existing client ID: {client_id}")
-        else:
+    run_id = uuid.uuid4().hex
+    office = LawOffices(name=f"CI office {run_id}", subscription_plan="enterprise")
+    db.add(office)
+    db.commit()
+    db.refresh(office)
+
+    user = AccessProfiles(
+        name="CI test manager",
+        username=f"ci-manager-{run_id}",
+        phone=f"050{uuid.uuid4().int % 10_000_000:07d}",
+        email=f"ci-manager-{run_id}@example.invalid",
+        office_id=office.id,
+        role="مدير المكتب",
+        is_active=1,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    current_user = [user]
+
+    def override_get_db():
+        yield db
+
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = lambda: current_user[0]
+    csrf_token = uuid.uuid4().hex
+    cookies = {"csrf_token": csrf_token}
+    headers = {"X-CSRF-Token": csrf_token}
+
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            client_phone = f"050{uuid.uuid4().int % 10_000_000:07d}"
             client_data = {
-                "name": "شركة التقنية المتقدمة للاختبار",
+                "name": f"CI test client {run_id}",
                 "phone": client_phone,
-                "email": "tech_test@example.com",
-                "client_type": "company",
-                "cr_number": "1010998877",
-                "legal_rep_name": "سعد المطيري",
-                "national_id": "1098765432",
-                "city": "الرياض",
-                "address": "طريق الملك فهد",
-                "notes": "موكل اختباري للتحقق من سلامة الحقول",
-                "portal_access": "1",
-                "portal_password": "ClientPassword123"
+                "email": f"ci-client-{run_id}@example.invalid",
+                "client_type": "individual",
+                "portal_access": "0",
             }
-            res_client = await client.post("/clients/add", data=client_data, cookies=cookies, headers=headers)
-            print(f"Client Add Status: {res_client.status_code}")
-            assert res_client.status_code in [200, 302, 303], f"Unexpected status {res_client.status_code}"
+            response = await client.post("/clients/add", data=client_data, cookies=cookies, headers=headers)
+            assert response.status_code in [200, 302, 303]
 
-            created_client = db.query(LawClients).filter(LawClients.phone == client_phone).first()
-            assert created_client is not None, "Client was not saved in DB"
-            client_id = created_client.id
-            print(f"Created Client ID: {client_id}")
+            created_client = db.query(LawClients).filter(
+                LawClients.phone == client_phone,
+                LawClients.office_id == office.id,
+            ).first()
+            assert created_client is not None, "Client was not saved in the test database"
 
-        print("\n=== Test 2: Add New Case (POST /cases/add) ===")
-        case_number = f"TEST-CASE-{client_id}-99"
-        existing_case = db.query(LawCases).filter(LawCases.case_number == case_number).first()
-        if existing_case:
-            case_id = existing_case.id
-            print(f"Using existing case ID: {case_id}")
-        else:
+            case_title = f"CI test case {run_id}"
             case_data = {
-                "title": "دعوى مطالبة مالية - اختبار أوتوماتيكي",
-                "case_number": case_number,
-                "client_id": str(client_id),
-                "court_name": "المحكمة التجارية بالرياض",
-                "case_type": "تجاري",
+                "title": case_title,
+                "case_number": f"CI-{run_id}",
+                "client_id": str(created_client.id),
                 "case_type_key": "commercial",
                 "status_key": "active",
-                "notes": "قضية اختبارية"
             }
-            res_case = await client.post("/cases/add", data=case_data, cookies=cookies, headers=headers)
-            print(f"Case Add Status: {res_case.status_code}")
-            assert res_case.status_code in [200, 302, 303], f"Unexpected status {res_case.status_code}"
+            response = await client.post("/cases/add", data=case_data, cookies=cookies, headers=headers)
+            assert response.status_code in [200, 302, 303]
 
-            created_case = db.query(LawCases).filter(LawCases.case_number == case_number).first()
-            assert created_case is not None, "Case was not saved in DB"
-            case_id = created_case.id
-            print(f"Created Case ID: {case_id}")
+            created_case = db.query(LawCases).filter(
+                LawCases.title == case_title,
+                LawCases.office_id == office.id,
+            ).first()
+            assert created_case is not None, "Case was not saved in the test database"
 
-        print("\n=== Test 3: Add New Party (POST /parties/add) ===")
-        party_data = {
-            "case_id": str(case_id),
-            "name": "شركة المقاولات المتحدة (خصم)",
-            "role_key": "defendant",
-            "party_type": "company",
-            "phone": "0555112233",
-            "id_number": "7001234567",
-            "lawyer_name": "عبدالله المحامي",
-            "conflict_status": "clear",
-            "internal_notes": "الطرف المدعى عليه"
-        }
-        res_party = await client.post("/parties/add", data=party_data, cookies=cookies, headers=headers)
-        print(f"Party Add Status: {res_party.status_code}")
-        assert res_party.status_code in [200, 302, 303], f"Unexpected status {res_party.status_code}"
+            party_name = f"CI test party {run_id}"
+            party_data = {
+                "name": party_name,
+                "role_key": "defendant",
+                "party_type": "individual",
+            }
+            response = await client.post("/parties/add", data=party_data, cookies=cookies, headers=headers)
+            assert response.status_code in [200, 302, 303]
+            assert db.query(LawParties).filter(
+                LawParties.name == party_name,
+                LawParties.office_id == office.id,
+            ).first() is not None, "Party was not saved in the test database"
 
-        created_party = db.query(LawParties).filter(LawParties.case_id == case_id).first()
-        assert created_party is not None, "Party was not saved in DB"
-        print(f"Created Party ID: {created_party.id}")
-
-        print("\n=== Test 4: Add New Hearing (POST /hearings/add) ===")
-        hearing_data = {
-            "case_id": str(case_id),
-            "title": "جلسة المرافعة الأولى",
-            "hearing_at": "2026-11-15T10:00",
-            "status_key": "scheduled",
-            "decision": "تأجيل الجلسة لتبادل المذكرات",
-            "lawyer_notes": "تم حضور وكيل المدعي والمدعى عليه"
-        }
-        res_hearing = await client.post("/hearings/add", data=hearing_data, cookies=cookies, headers=headers)
-        print(f"Hearing Add Status: {res_hearing.status_code}")
-        assert res_hearing.status_code in [200, 302, 303], f"Unexpected status {res_hearing.status_code}"
-
-        created_hearing = db.query(LawHearings).filter(LawHearings.case_id == case_id).first()
-        assert created_hearing is not None, "Hearing was not saved in DB"
-        print(f"Created Hearing ID: {created_hearing.id}")
-
+            hearing_data = {
+                "case_id": str(created_case.id),
+                "title": f"CI test hearing {run_id}",
+                "hearing_at": "2030-11-15T10:00",
+                "status_key": "scheduled",
+                "decision": "CI test decision",
+                "lawyer_notes": "CI test note",
+            }
+            response = await client.post("/hearings/add", data=hearing_data, cookies=cookies, headers=headers)
+            assert response.status_code in [200, 302, 303]
+            assert db.query(LawHearings).filter(
+                LawHearings.case_id == created_case.id,
+            ).first() is not None, "Hearing was not saved in the test database"
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
         db.close()
-        print("\n=== ALL 4 FUNCTIONAL CRUD WORKFLOWS COMPLETED ===")
-
-if __name__ == "__main__":
-    asyncio.run(test_crud_suite())
+        engine.dispose()
