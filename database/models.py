@@ -70,9 +70,18 @@ class AuthVerificationTokens(Base):
 class AuthOtpTokens(Base):
     """Short-lived email/SMS OTPs, including pre-registration identifiers."""
     __tablename__ = 'auth_otp_tokens'
+    __table_args__ = (
+        Index('ix_auth_otp_identifier_purpose_state', 'identifier', 'purpose', 'consumed_at', 'expires_at'),
+        Index(
+            'uq_auth_otp_active_identifier_purpose', 'identifier', 'purpose', unique=True,
+            sqlite_where=text('consumed_at IS NULL'),
+            postgresql_where=text('consumed_at IS NULL'),
+        ),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     identifier: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    purpose: Mapped[Optional[str]] = mapped_column(Text, nullable=True, index=True, server_default=text("'legacy'"))
     expires_at: Mapped[str] = mapped_column(Text, nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
     consumed_at: Mapped[Optional[str]] = mapped_column(Text)
