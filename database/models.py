@@ -1231,6 +1231,56 @@ class LawTrustTransactions(Base):
     trust_account: Mapped['LawTrustAccounts'] = relationship('LawTrustAccounts', back_populates='transactions')
     creator: Mapped[Optional['AccessProfiles']] = relationship('AccessProfiles', foreign_keys=[created_by_user_id])
 
+# ============================================================
+# Waziruk Solo Standalone App — باقة المحامي المستقل ($24.99/mo)
+# Isolated from the 3 cloud SaaS tiers.
+# ============================================================
+class SoloAppSubscriber(Base):
+    __tablename__ = 'solo_app_subscribers'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey('access_profiles.id', ondelete='SET NULL'), nullable=True, index=True)
+    office_id: Mapped[Optional[int]] = mapped_column(ForeignKey('law_offices.id', ondelete='SET NULL'), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    office_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    phone: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
+    email: Mapped[Optional[str]] = mapped_column(Text, unique=True, index=True)
+    password_hash: Mapped[Optional[str]] = mapped_column(Text)
+    device_id: Mapped[Optional[str]] = mapped_column(Text, index=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"), index=True)  # pending|active|expired|suspended|rejected
+    subscription_start: Mapped[Optional[str]] = mapped_column(Text)
+    subscription_end: Mapped[Optional[str]] = mapped_column(Text)
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    last_check_at: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
+    updated_at: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class SoloRenewalRequest(Base):
+    __tablename__ = 'solo_renewal_requests'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subscriber_id: Mapped[int] = mapped_column(ForeignKey('solo_app_subscribers.id', ondelete='CASCADE'), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"), index=True)  # pending|approved|rejected
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    admin_notes: Mapped[Optional[str]] = mapped_column(Text)
+    requested_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
+    reviewed_at: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class SoloAppRelease(Base):
+    __tablename__ = 'solo_app_releases'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version_name: Mapped[str] = mapped_column(Text, nullable=False)
+    version_code: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    release_notes: Mapped[Optional[str]] = mapped_column(Text)
+    apk_filename: Mapped[str] = mapped_column(Text, nullable=False)
+    apk_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    sha256: Mapped[Optional[str]] = mapped_column(Text)
+    is_latest: Mapped[int] = mapped_column(Integer, CheckConstraint('is_latest IN (0, 1)'), nullable=False, server_default=text('1'))
+    email_notified: Mapped[int] = mapped_column(Integer, CheckConstraint('email_notified IN (0, 1)'), nullable=False, server_default=text('0'))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False, server_default=text('CURRENT_TIMESTAMP'))
+
+
 # Import cybersecurity & biller models to register them on Base.metadata
 try:
     from . import security_models  # noqa: F401

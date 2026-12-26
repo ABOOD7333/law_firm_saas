@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة باقة المحامي المستقل | وزيرك</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+        .top h1 { margin: 0; font-size: 1.5rem; color: #fff; }
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: none; font-family: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
+        .btn-primary { background: #059669; color: #fff; }
+        .btn-indigo { background: #4f46e5; color: #fff; }
+        .btn-danger { background: #dc2626; color: #fff; }
+        .btn-warn { background: #d97706; color: #fff; }
+        .btn-ghost { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+        .kpi { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; }
+        .kpi .label { color: #94a3b8; font-size: 0.8rem; }
+        .kpi .val { font-size: 1.6rem; font-weight: 800; color: #fff; margin-top: 4px; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px; margin-bottom: 20px; overflow-x: auto; }
+        .card h2 { margin: 0 0 16px; font-size: 1.15rem; color: #fff; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid #334155; text-align: right; vertical-align: middle; }
+        th { color: #94a3b8; font-weight: 700; }
+        .badge { padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; display: inline-block; }
+        .b-active { background: rgba(16,185,129,.2); color: #34d399; }
+        .b-pending { background: rgba(245,158,11,.2); color: #fbbf24; }
+        .b-suspended, .b-rejected, .b-expired { background: rgba(239,68,68,.2); color: #f87171; }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        input, textarea { width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; color: #fff; border-radius: 10px; padding: 10px 12px; font-family: inherit; }
+        label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <div>
+            <h1>📱 إدارة باقة المحامي المستقل ($24.99 / شهرياً)</h1>
+            <div style="color:#94a3b8;font-size:0.85rem;">معرّف التطبيق: <code>waziruk_solo</code> • مستقل تماماً عن الباقات السحابية الثلاث</div>
+        </div>
+        <div class="actions">
+            {% if latest_release %}
+            <a class="btn btn-primary" href="/api/solo/v1/download/{{ latest_release.apk_filename }}">تحميل آخر APK ({{ latest_release.version_name }})</a>
+            {% endif %}
+            <a class="btn btn-ghost" href="/superadmin">العودة للوحة المشرف العام</a>
+        </div>
+    </div>
+
+    <div class="kpis">
+        <div class="kpi"><div class="label">إجمالي المشتركين</div><div class="val">{{ stats.total }}</div></div>
+        <div class="kpi"><div class="label">النشطون</div><div class="val" style="color:#34d399;">{{ stats.active }}</div></div>
+        <div class="kpi"><div class="label">بانتظار الموافقة</div><div class="val" style="color:#fbbf24;">{{ stats.pending }}</div></div>
+        <div class="kpi"><div class="label">موقوفون</div><div class="val" style="color:#f87171;">{{ stats.suspended }}</div></div>
+        <div class="kpi"><div class="label">طلبات التجديد المعلقة</div><div class="val">{{ stats.pending_renewals }}</div></div>
+        <div class="kpi"><div class="label">الإيراد الشهري المتوقع</div><div class="val" style="color:#60a5fa;">${{ stats.mrr_usd }}</div></div>
+    </div>
+
+    <div class="card">
+        <h2>👥 المشتركون وطلبات الاشتراك</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>الاسم / المكتب</th>
+                    <th>الهاتف / البريد</th>
+                    <th>الحالة</th>
+                    <th>الجهاز</th>
+                    <th>بداية / انتهاء الاشتراك</th>
+                    <th>الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in subscribers %}
+                <tr>
+                    <td>{{ s.id }}</td>
+                    <td><strong>{{ s.name }}</strong><div style="color:#94a3b8;font-size:0.78rem;">{{ s.office_name }}</div></td>
+                    <td>{{ s.phone }}<div style="color:#94a3b8;font-size:0.78rem;">{{ s.email or '—' }}</div></td>
+                    <td><span class="badge b-{{ s.status }}">{{ s.status }}</span></td>
+                    <td><code style="font-size:0.72rem;">{{ s.device_id or 'غير مرتبط' }}</code></td>
+                    <td style="font-size:0.78rem;">من: {{ s.subscription_start or '—' }}<br>إلى: {{ s.subscription_end or '—' }}</td>
+                    <td>
+                        <div class="actions">
+                            <form method="post" action="/superadmin/solo/subscribers/{{ s.id }}/approve" style="display:inline-flex;gap:4px;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="days" value="30">
+                                <button class="btn btn-primary" type="submit">تفعيل +30 يوم</button>
+                            </form>
+                            {% if s.status == 'pending' %}
+                            <form method="post" action="/superadmin/solo/subscribers/{{ s.id }}/reject" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-danger" type="submit">رفض</button>
+                            </form>
+                            {% endif %}
+                            {% if s.status == 'active' %}
+                            <form method="post" action="/superadmin/solo/subscribers/{{ s.id }}/suspend" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-warn" type="submit">إيقاف</button>
+                            </form>
+                            {% endif %}
+                            {% if s.device_id %}
+                            <form method="post" action="/superadmin/solo/subscribers/{{ s.id }}/reset-device" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-ghost" type="submit">فك ربط الجهاز</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">لا يوجد مشتركون أو طلبات اشتراك بعد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>🔄 طلبات التجديد</h2>
+        <table>
+            <thead>
+                <tr><th>#</th><th>المشترك</th><th>الحالة</th><th>الملاحظة</th><th>التاريخ</th><th>الإجراءات</th></tr>
+            </thead>
+            <tbody>
+                {% for r in renewals %}
+                {% set sub = sub_map.get(r.subscriber_id) %}
+                <tr>
+                    <td>{{ r.id }}</td>
+                    <td>{{ sub.name if sub else ('#' ~ r.subscriber_id) }}</td>
+                    <td><span class="badge b-{{ r.status }}">{{ r.status }}</span></td>
+                    <td>{{ r.note or '—' }}</td>
+                    <td style="font-size:0.78rem;">{{ r.requested_at }}</td>
+                    <td>
+                        {% if r.status == 'pending' %}
+                        <div class="actions">
+                            <form method="post" action="/superadmin/solo/renewals/{{ r.id }}/approve" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="days" value="30">
+                                <button class="btn btn-primary" type="submit">موافقة +30 يوم</button>
+                            </form>
+                            <form method="post" action="/superadmin/solo/renewals/{{ r.id }}/reject" style="display:inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-danger" type="submit">رفض</button>
+                            </form>
+                        </div>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">لا توجد طلبات تجديد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>🚀 رفع إصدار جديد من تطبيق المحامي المستقل (APK)</h2>
+        <form method="post" action="/superadmin/solo/releases/upload" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-grid">
+                <div>
+                    <label>رقم الإصدار (version_name)</label>
+                    <input type="text" name="version_name" placeholder="مثال: 1.0.1" required>
+                </div>
+                <div>
+                    <label>كود الإصدار الرقمي (version_code)</label>
+                    <input type="number" name="version_code" min="1" placeholder="مثال: 2" required>
+                </div>
+                <div>
+                    <label>ملف التطبيق (.apk)</label>
+                    <input type="file" name="apk_file" accept=".apk" required>
+                </div>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label>ملاحظات التحديث والتحسينات</label>
+                <textarea name="release_notes" rows="3" placeholder="اكتب ما تم تحسينه في هذا الإصدار..."></textarea>
+            </div>
+            <div style="margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" name="notify_email" value="1" id="notify_email" style="width:auto;" checked>
+                <label for="notify_email" style="margin:0;color:#e2e8f0;">إرسال إشعار بالبريد الإلكتروني للمشتركين النشطين</label>
+            </div>
+            <button class="btn btn-indigo" type="submit">نشر الإصدار الجديد</button>
+        </form>
+
+        <h3 style="margin-top:24px;font-size:1rem;">الإصدارات المنشورة</h3>
+        <table>
+            <thead>
+                <tr><th>الإصدار</th><th>الكود</th><th>الحجم</th><th>التاريخ</th><th>الحالة</th><th>تحميل</th></tr>
+            </thead>
+            <tbody>
+                {% for rel in releases %}
+                <tr>
+                    <td><strong>{{ rel.version_name }}</strong><div style="color:#94a3b8;font-size:0.78rem;">{{ rel.release_notes or '' }}</div></td>
+                    <td>{{ rel.version_code }}</td>
+                    <td>{{ (rel.apk_size_bytes / (1024 * 1024)) | round(2) }} MB</td>
+                    <td style="font-size:0.78rem;">{{ rel.created_at }}</td>
+                    <td>{% if rel.is_latest == 1 %}<span class="badge b-active">الأحدث</span>{% else %}قديم{% endif %}</td>
+                    <td><a class="btn btn-ghost" href="/api/solo/v1/download/{{ rel.apk_filename }}">تحميل</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">لم يتم رفع أي ملف APK بعد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>

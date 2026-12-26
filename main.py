@@ -4549,7 +4549,7 @@ from routers import advanced_operations
 
 from routers import superadmin
 
-from routers import mobile_api, mobile_sync, mobile_biometrics, solo_license_api
+from routers import mobile_api, mobile_sync, mobile_biometrics, solo_license_api, superadmin_solo
 
 app.include_router(parties.router)
 app.include_router(conflict_check.router)
@@ -4567,6 +4567,8 @@ app.include_router(mobile_sync.router)
 app.include_router(mobile_biometrics.router)
 
 app.include_router(solo_license_api.router)
+
+app.include_router(superadmin_solo.router)
 
 app.include_router(pleadings.router)
 
