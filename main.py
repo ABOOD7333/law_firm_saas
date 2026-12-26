@@ -476,6 +476,42 @@ from core.security_center.monitor_middleware import SecurityMonitoringMiddleware
 app.add_middleware(SecurityMonitoringMiddleware)
 
 
+def _get_canonical_base_url(request: Request) -> str:
+    """Return the canonical base URL (without www) for the current request host."""
+    raw_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "").split(",")[0].strip().lower()
+    if raw_host.startswith("www."):
+        raw_host = raw_host[4:]
+    if not raw_host or raw_host.startswith(("localhost", "127.0.0.1", "testserver")):
+        return "https://waziruk.tech"
+    return f"https://{raw_host}"
+
+
+@app.middleware("http")
+async def canonical_host_redirect_middleware(request: Request, call_next):
+    raw_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip().lower()
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    is_local = (not raw_host) or raw_host.startswith(("localhost", "127.0.0.1", "testserver"))
+
+    # Save canonical base URL for templates and SEO endpoints
+    request.state.canonical_base_url = _get_canonical_base_url(request)
+
+    if not is_local and request.method in ("GET", "HEAD"):
+        needs_redirect = False
+        target_host = raw_host
+        if target_host.startswith("www."):
+            target_host = target_host[4:]
+            needs_redirect = True
+        if forwarded_proto == "http":
+            needs_redirect = True
+
+        if needs_redirect:
+            query = f"?{request.url.query}" if request.url.query else ""
+            target_url = f"https://{target_host}{request.url.path}{query}"
+            return RedirectResponse(url=target_url, status_code=301)
+
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def attach_active_offer_middleware(request: Request, call_next):
     request.state.active_offer = None
@@ -514,13 +550,57 @@ async def favicon():
 from dependencies import templates, get_current_user, check_user_permission, require_user_permission, user_can_access_case
 from core.upload_security import save_upload
 
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt(request: Request):
+    base_url = getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request)
+    content = "\n".join([
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "Disallow: /dashboard",
+        "Disallow: /superadmin",
+        "Disallow: /settings",
+        "Disallow: /static/uploads/",
+        f"Sitemap: {base_url}/sitemap.xml",
+        "",
+    ])
+    return PlainTextResponse(content, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(request: Request):
+    from fastapi.responses import Response
+    base_url = getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request)
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>{base_url}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>{base_url}/login</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>{base_url}/register</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
+"""
+    return Response(content=xml, media_type="application/xml; charset=utf-8")
+
+
 @app.get("/", response_class=HTMLResponse)
 async def landing_page(request: Request, user: AccessProfiles = Depends(get_current_user)):
     # إذا كان المستخدم مسجل دخول مسبقاً، نوجهه للوحة التحكم
     if user:
         return RedirectResponse(url="/dashboard", status_code=303)
     return templates.TemplateResponse(request=request, name="landing.html", context={
-        "active_offer": getattr(request.state, "active_offer", None)
+        "active_offer": getattr(request.state, "active_offer", None),
+        "canonical_base_url": getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request),
     })
 
 
@@ -528,7 +608,9 @@ async def landing_page(request: Request, user: AccessProfiles = Depends(get_curr
 async def login_page(request: Request, user: AccessProfiles = Depends(get_current_user)):
     if user:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse(request=request, name="login.html")
+    return templates.TemplateResponse(request=request, name="login.html", context={
+        "canonical_base_url": getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request),
+    })
 
 
 @app.get("/api/health")
@@ -594,7 +676,9 @@ async def setup_database(user: AccessProfiles = Depends(get_current_user)):
 
 async def forgot_password_page(request: Request):
 
-    return templates.TemplateResponse(request=request, name="forgot_password.html", context={})
+    return templates.TemplateResponse(request=request, name="forgot_password.html", context={
+        "canonical_base_url": getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request),
+    })
 
 @app.get("/register", response_class=HTMLResponse)
 
@@ -604,7 +688,9 @@ async def register_page(request: Request, user: AccessProfiles = Depends(get_cur
 
         return RedirectResponse(url="/dashboard", status_code=303)
 
-    return templates.TemplateResponse(request=request, name="register.html", context={})
+    return templates.TemplateResponse(request=request, name="register.html", context={
+        "canonical_base_url": getattr(request.state, "canonical_base_url", None) or _get_canonical_base_url(request),
+    })
 
 from email_service import generate_otp, store_otp, verify_otp, send_otp_email
 

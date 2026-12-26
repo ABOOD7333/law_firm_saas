@@ -7,7 +7,7 @@
     <meta name="description" content="منصة وزيرك (Waziruk) - النظام السحابي المتكامل لإدارة مكاتب المحاماة، القضايا، الجلسات القضائية، الموكلين، الأمانات، الفواتير، والأتمتة الذكية مع تطبيق أندرويد مخصص.">
     <meta name="keywords" content="وزيرك, منصة وزيرك, موقع وزيرك, وزيرك للمحاماة, برنامج إدارة مكاتب المحاماة, نظام إدارة القضايا, نظام محاماة سحابي, Waziruk, LawSaaS">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://waziruk.tech/">
+    <link rel="canonical" href="{{ canonical_base_url or 'https://waziruk.tech' }}/">
 
     <!-- Favicon & App Icons -->
     <link rel="icon" href="/favicon.ico" sizes="any">
@@ -20,14 +20,14 @@
     <meta property="og:site_name" content="وزيرك | Waziruk">
     <meta property="og:title" content="وزيرك - المنصة السحابية الذكية لإدارة مكاتب المحاماة">
     <meta property="og:description" content="أدر قضاياك وجلساتك وموكليك وأموال المكتب بذكاء وأمان مع منصة وزيرك السحابية وتطبيق الهاتف المخصص.">
-    <meta property="og:url" content="https://waziruk.tech/">
-    <meta property="og:image" content="https://waziruk.tech/static/img/waziruk-og.jpg">
+    <meta property="og:url" content="{{ canonical_base_url or 'https://waziruk.tech' }}/">
+    <meta property="og:image" content="{{ canonical_base_url or 'https://waziruk.tech' }}/static/img/waziruk-og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="وزيرك | منصة إدارة مكاتب المحاماة السحابية">
     <meta name="twitter:description" content="منصة وزيرك (Waziruk): إدارة شاملة للقضايا، الجلسات، الموكلين، الأتعاب، والأتمتة الذكية.">
-    <meta name="twitter:image" content="https://waziruk.tech/static/img/waziruk-og.jpg">
+    <meta name="twitter:image" content="{{ canonical_base_url or 'https://waziruk.tech' }}/static/img/waziruk-og.jpg">
 
     <!-- Structured Data (Schema.org) -->
     <script type="application/ld+json">
@@ -36,7 +36,7 @@
       "@type": "WebSite",
       "name": "وزيرك",
       "alternateName": ["منصة وزيرك", "وزيرك للمحاماة", "Waziruk", "LawSaaS"],
-      "url": "https://waziruk.tech/"
+      "url": "{{ canonical_base_url or 'https://waziruk.tech' }}/"
     }
     </script>
     <script type="application/ld+json">
@@ -47,8 +47,8 @@
       "alternateName": ["وزيرك", "Waziruk", "LawSaaS"],
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web, Android",
-      "url": "https://waziruk.tech/",
-      "image": "https://waziruk.tech/static/img/waziruk-logo.png",
+      "url": "{{ canonical_base_url or 'https://waziruk.tech' }}/",
+      "image": "{{ canonical_base_url or 'https://waziruk.tech' }}/static/img/waziruk-logo.png",
       "offers": {
         "@type": "AggregateOffer",
         "priceCurrency": "USD",
