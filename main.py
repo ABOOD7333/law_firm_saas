@@ -223,7 +223,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # نموذج الاستقبال العام (بدون تسجيل دخول) — يُعفى من CSRF لأنه متاح للعموم
         # [BUG-002 FIX] إعفاء مسارات /form/*/submit من CSRF
         import re as _re
-        if _re.match(r'^/form/[^/]+/submit$', request.url.path) or request.url.path.startswith("/api/v1/biller/"):
+        if _re.match(r'^/form/[^/]+/submit$', request.url.path) or request.url.path.startswith("/api/v1/biller/") or request.url.path.startswith("/api/solo/"):
             return await call_next(request)
         is_secure = (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto") == "https")
 
@@ -4549,7 +4549,7 @@ from routers import advanced_operations
 
 from routers import superadmin
 
-from routers import mobile_api, mobile_sync, mobile_biometrics
+from routers import mobile_api, mobile_sync, mobile_biometrics, solo_license_api
 
 app.include_router(parties.router)
 app.include_router(conflict_check.router)
@@ -4565,6 +4565,8 @@ app.include_router(mobile_api.router)
 app.include_router(mobile_sync.router)
 
 app.include_router(mobile_biometrics.router)
+
+app.include_router(solo_license_api.router)
 
 app.include_router(pleadings.router)
 
