@@ -48,6 +48,39 @@ templates.TemplateResponse = _safe_template_response
 templates.env.globals["get_csrf_token"] = lambda req: (getattr(req.state, "csrf_token", None) or req.cookies.get("csrf_token", "")) if req else ""
 templates.env.globals["getattr"] = getattr
 
+_AR_LABELS = {
+    "none": "غير محدد",
+    "null": "غير محدد",
+    "open": "مفتوحة",
+    "new": "جديدة",
+    "draft": "مسودة",
+    "active": "نشطة",
+    "in_progress": "قيد العمل",
+    "pending": "قيد الانتظار",
+    "closed": "منتهية",
+    "completed": "مكتملة",
+    "archived": "مؤرشفة",
+    "cancelled": "ملغاة",
+    "commercial": "تجارية",
+    "civil": "مدنية",
+    "criminal": "جنائية",
+    "labor": "عمالية",
+    "personal": "أحوال شخصية",
+    "administrative": "إدارية",
+    "general": "عامة",
+    "real_estate": "عقارية",
+}
+
+def ar_label(value, fallback: str = "غير محدد") -> str:
+    if value is None:
+        return fallback
+    text = str(value).strip()
+    if not text or text.lower() in ("none", "null"):
+        return fallback
+    return _AR_LABELS.get(text.lower(), text)
+
+templates.env.filters["ar_label"] = ar_label
+
 # ==============================================================================
 # سجل الصلاحيات الموحد لكافة واجهات النظام (Central System Permissions Registry)
 # ==============================================================================

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waziruk | Cloud & Offline Legal Practice Management Platform</title>
+    <meta name="description" content="Waziruk (LawSaaS) is an Arabic-first legal practice management platform combining cloud case management for law firms with an encrypted offline-first Android app for solo lawyers.">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; color: #0f172a; background: #f8fafc; line-height: 1.65; }
+        header { background: #070d19; color: #fff; padding: 16px 24px; }
+        .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+        .nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .nav a { color: #e2e8f0; text-decoration: none; margin-left: 14px; font-weight: 600; font-size: 0.92rem; }
+        .hero { background: linear-gradient(135deg, #070d19, #1e1b4b); color: #fff; padding: 64px 0; }
+        .hero h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 0 0 14px; }
+        .hero p { color: #cbd5e1; max-width: 680px; font-size: 1.05rem; }
+        .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; text-decoration: none; font-weight: 700; margin: 12px 10px 0 0; }
+        .btn-gold { background: #d4af37; color: #0f172a; }
+        .btn-outline { border: 1px solid #d4af37; color: #fde68a; }
+        section { padding: 48px 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px; }
+        .card h3 { margin: 0 0 8px; color: #1e1b4b; }
+        footer { background: #070d19; color: #94a3b8; padding: 28px 0; font-size: 0.88rem; text-align: center; }
+        footer a { color: #fde68a; margin: 0 8px; text-decoration: none; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="container nav">
+        <strong>⚖️ Waziruk | LawSaaS</strong>
+        <div>
+            <a href="/">العربية</a>
+            <a href="/demo">Live Demo</a>
+            <a href="/login">Sign In</a>
+            <a href="/login?register=1">Start Trial</a>
+        </div>
+    </div>
+</header>
+<div class="hero">
+    <div class="container">
+        <h1>Waziruk — Legal Practice Management Platform</h1>
+        <p>A full-stack Arabic-first legal SaaS platform designed for law firms (cloud multi-user web platform) and solo lawyers (offline-first encrypted Android app powered by SQLCipher &amp; Ed25519 signed licensing).</p>
+        <a href="/demo" class="btn btn-gold">Try Interactive Demo</a>
+        <a href="/login?register=1" class="btn btn-outline">Create Account</a>
+    </div>
+</div>
+<section>
+    <div class="container">
+        <h2>Core Capabilities</h2>
+        <div class="grid">
+            <div class="card"><h3>Case &amp; Hearing Management</h3><p>Track litigation files, court dates, follow-up hearings, deadlines, judgments, pleadings, and execution proceedings in one unified timeline.</p></div>
+            <div class="card"><h3>Clients, POAs &amp; Documents</h3><p>Client records, opposing parties, conflict-of-interest checks, powers of attorney, official correspondences, and structured document archives.</p></div>
+            <div class="card"><h3>Legal Accounting &amp; Trust</h3><p>Invoices, case expenses, billable timesheets, multi-currency financial summaries, and IOLTA-style client trust accounts.</p></div>
+            <div class="card"><h3>Offline-First Solo Android App</h3><p>Dedicated standalone edition (<code>waziruk_solo</code>, $24.99/mo) storing all legal data locally inside an encrypted SQLCipher database with AES-256-GCM backups.</p></div>
+        </div>
+    </div>
+</section>
+<section style="background:#fff;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;">
+    <div class="container">
+        <h2>Architecture &amp; Multi-Layer Security</h2>
+        <div class="grid">
+            <div class="card"><h3>Backend Stack</h3><p>Python, FastAPI, SQLAlchemy ORM, Alembic migrations, PostgreSQL (production) / SQLite (testing), Docker Compose, Nginx reverse proxy.</p></div>
+            <div class="card"><h3>Mobile Stack</h3><p>Flutter, Riverpod, GoRouter, SQLCipher encrypted local storage, PBKDF2-HMAC-SHA256 + AES-256-GCM encrypted backup/restore.</p></div>
+            <div class="card"><h3>Security Layers</h3><p>Multi-layer protection including field-level AES-256-GCM encryption, optional 2FA, tenant isolation (<code>office_id</code>), RBAC permissions, CSRF protection, and Ed25519 offline license verification.</p></div>
+        </div>
+    </div>
+</section>
+<footer>
+    <div class="container">
+        <p>Waziruk Legal Management Platform © 2026</p>
+        <p>
+            <a href="/about">About</a> ·
+            <a href="/privacy">Privacy Policy</a> ·
+            <a href="/terms">Terms</a> ·
+            <a href="/data-deletion">Data Deletion</a> ·
+            <a href="/refund-policy">Refund Policy</a> ·
+            <a href="/support">Support</a>
+        </p>
+    </div>
+</footer>
+</body>
+</html>

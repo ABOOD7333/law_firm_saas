@@ -61,6 +61,17 @@
         .close-btn { background: #f8fafc; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer; color: #64748b; transition: 0.2s; }
         .close-btn:hover { background: #fee2e2; color: #ef4444; }
         
+        .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 600px) {
+            .reg-grid { grid-template-columns: 1fr !important; }
+            .modal-content { width: 95% !important; padding: 20px 16px !important; }
+            .phone-row { flex-wrap: wrap; }
+        }
+        .selected-plan-badge {
+            background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3;
+            border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; font-weight: 700;
+            margin-bottom: 14px; display: none;
+        }
         .modal-step { display: none; animation: fadeIn 0.4s ease forwards; }
         .modal-step.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
@@ -230,47 +241,32 @@
             </div>
             <div id="reg-alert" class="alert"></div>
             
-            <!-- الخطوة 1: اختيار الدور -->
-            <div class="modal-step active" id="reg-step-1">
-                <p style="color:#64748b; font-size:0.95rem; margin-bottom:20px;">الرجاء اختيار نوع الحساب المراد إنشاؤه:</p>
-                <button class="role-btn lawyer" onclick="selectRegRole('محامٍ')">
-                    <span class="icon">⚖️</span>
-                    <div class="info">
-                        <strong>تسجيل كمحامي</strong>
-                        <span>إدارة القضايا والجلسات للعملاء</span>
-                    </div>
-                </button>
-                <button class="role-btn client" onclick="selectRegRole('موكل')" style="display: none;">
-                    <span class="icon">👤</span>
-                    <div class="info">
-                        <strong>تسجيل كموكل</strong>
-                        <span>متابعة قضاياك مع المحامي الخاص بك</span>
-                    </div>
-                </button>
-            </div>
+            <!-- الخطوة 1: نموذج التسجيل مباشرة (نوع الحساب محامٍ) -->
+            <div class="modal-step" id="reg-step-1" style="display:none;"></div>
             
             <!-- الخطوة 2: نموذج التسجيل -->
-            <div class="modal-step" id="reg-step-2">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="modal-step active" id="reg-step-2">
+                <div id="selected-plan-banner" class="selected-plan-badge"></div>
+                <div class="reg-grid">
                     <div class="form-group">
                         <label>اسم المستخدم</label>
-                        <input type="text" id="reg-username">
+                        <input type="text" id="reg-username" autocomplete="username">
                     </div>
                     <div class="form-group">
                         <label>الاسم الكامل</label>
-                        <input type="text" id="reg-name">
+                        <input type="text" id="reg-name" autocomplete="name">
                     </div>
                     <div class="form-group" style="grid-column: 1 / -1;">
                         <label>رقم الهاتف</label>
-                        <div style="display: flex; border: 1.5px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #f8fafc; transition: 0.2s;" onfocusin="this.style.borderColor='#5c2d91'; this.style.boxShadow='0 0 0 4px rgba(92,45,145,0.1)'" onfocusout="this.style.borderColor='#cbd5e1'; this.style.boxShadow='none'">
+                        <div class="phone-row" style="display: flex; border: 1.5px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #f8fafc; transition: 0.2s;" onfocusin="this.style.borderColor='#5c2d91'; this.style.boxShadow='0 0 0 4px rgba(92,45,145,0.1)'" onfocusout="this.style.borderColor='#cbd5e1'; this.style.boxShadow='none'">
                             <select id="reg-country" onchange="updateRegPhoneCode()" style="max-width: 140px; padding: 12px 8px; border: none; border-left: 1px solid #cbd5e1; font-family: inherit; font-size: 0.95rem; background: #f1f5f9; outline: none; cursor: pointer;"></select>
                             <input type="text" id="reg-phone-code" readonly style="width: 70px; padding: 12px 0; border: none; background: #f8fafc; text-align: center; direction: ltr; font-weight: bold; color: #5c2d91; outline: none; cursor: not-allowed;">
-                            <input type="tel" id="reg-phone" style="flex: 1; padding: 12px; border: none; background: transparent; font-family: inherit; font-size: 1rem; outline: none;" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                            <input type="tel" id="reg-phone" style="flex: 1; min-width: 120px; padding: 12px; border: none; background: transparent; font-family: inherit; font-size: 1rem; outline: none;" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                         </div>
                     </div>
                     <div class="form-group">
                         <label>البريد الإلكتروني</label>
-                        <input type="email" id="reg-email">
+                        <input type="email" id="reg-email" autocomplete="email">
                     </div>
                     <div class="form-group">
                         <label>تاريخ الميلاد</label>
@@ -286,7 +282,7 @@
                     <input type="password" id="reg-pass" placeholder="أدخل كلمة مرور قوية (8 أحرف على الأقل)">
                 </div>
                 <div style="display: flex; gap: 10px; margin-top: 20px;">
-                    <button class="btn-submit" style="background: #f1f5f9; color: #475569;" onclick="regShowStep(1)">رجوع</button>
+                    <button class="btn-submit" style="background: #f1f5f9; color: #475569;" onclick="closeModal('register-modal')">إلغاء</button>
                     <button class="btn-submit" onclick="regSubmitForm()" id="btn-reg-submit" style="flex: 2;">إرسال رمز التحقق</button>
                 </div>
             </div>
@@ -317,7 +313,24 @@
                 document.getElementById('forgot-step-3').classList.remove('active');
                 hideAlert('forgot-alert');
             } else if (id === 'register-modal') {
-                regShowStep(1);
+                currentRole = 'محامٍ';
+                const planMap = {
+                    'solo': 'المحامي المستقل (سحابي) — $19.99 / شهرياً',
+                    'pro': 'المكتب الاحترافي — $49.99 / شهرياً',
+                    'enterprise': 'الشركات والمجموعات (السوبر) — $99.99 / شهرياً',
+                    'waziruk_solo': 'المحامي المستقل (تطبيق Android المحلي) — $24.99 / شهرياً',
+                };
+                const planKey = (new URLSearchParams(window.location.search).get('plan') || '').toLowerCase();
+                const planBanner = document.getElementById('selected-plan-banner');
+                if (planBanner) {
+                    if (planMap[planKey]) {
+                        planBanner.textContent = 'الباقة المختارة: ' + planMap[planKey];
+                        planBanner.style.display = 'block';
+                    } else {
+                        planBanner.style.display = 'none';
+                    }
+                }
+                regShowStep(2);
                 hideAlert('reg-alert');
             }
         }

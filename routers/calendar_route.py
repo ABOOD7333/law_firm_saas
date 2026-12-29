@@ -44,11 +44,14 @@ async def calendar_page(
     month_str = f"{year}-{month:02d}"
     office_id = user.office_id
 
-    # 1. Fetch hearings
+    # 1. Fetch hearings (both original hearing_at AND follow-up next_hearing_date)
     hearings_query = db.query(LawHearings).filter(
         LawHearings.office_id == office_id,
         LawHearings.is_deleted == 0,
-        LawHearings.hearing_at.like(f"{month_str}%")
+        (
+            LawHearings.hearing_at.like(f"{month_str}%")
+            | LawHearings.next_hearing_date.like(f"{month_str}%")
+        ),
     )
 
     # 2. Fetch tasks
@@ -99,20 +102,44 @@ async def calendar_page(
     total_deadlines = len(limitations) + len(judgments)
 
     if event_type in ["all", "hearings"]:
+        seen_hearing_days = set()
         for h in hearings:
-            try:
-                d = int(h.hearing_at[8:10])
-                events.setdefault(d, []).append({
-                    "id": h.id,
-                    "type": "hearing",
-                    "title": h.title or "جلسة قضائية",
-                    "time": h.hearing_at[11:16] if len(h.hearing_at) > 10 else "",
-                    "case_id": h.case_id,
-                    "color": "#3b82f6",
-                    "icon": "fa-solid fa-gavel"
-                })
-            except Exception:
-                pass
+            # Original hearing date in this month
+            if (h.hearing_at or "").startswith(month_str):
+                try:
+                    d = int(h.hearing_at[8:10])
+                    key = (h.id, d)
+                    if key not in seen_hearing_days:
+                        seen_hearing_days.add(key)
+                        events.setdefault(d, []).append({
+                            "id": h.id,
+                            "type": "hearing",
+                            "title": h.title or "جلسة قضائية",
+                            "time": h.hearing_at[11:16] if len(h.hearing_at) > 10 else "",
+                            "case_id": h.case_id,
+                            "color": "#3b82f6",
+                            "icon": "fa-solid fa-gavel"
+                        })
+                except Exception:
+                    pass
+            # Follow-up / next hearing date in this month
+            if (h.next_hearing_date or "").startswith(month_str):
+                try:
+                    d_next = int(h.next_hearing_date[8:10])
+                    key_next = (h.id, d_next)
+                    if key_next not in seen_hearing_days:
+                        seen_hearing_days.add(key_next)
+                        events.setdefault(d_next, []).append({
+                            "id": h.id,
+                            "type": "hearing",
+                            "title": f"جلسة قادمة (متابعة): {h.title or 'جلسة قضائية'}",
+                            "time": "",
+                            "case_id": h.case_id,
+                            "color": "#2563eb",
+                            "icon": "fa-solid fa-calendar-check"
+                        })
+                except Exception:
+                    pass
 
     if event_type in ["all", "tasks"]:
         for t in tasks:

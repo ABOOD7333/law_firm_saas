@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page.title }} | منصة وزيرك</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 0; }
+        header { background: #0f172a; color: #fff; padding: 18px 24px; }
+        header .inner { max-width: 960px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        header a { color: #fbbf24; text-decoration: none; font-weight: 700; font-size: 0.9rem; }
+        main { max-width: 900px; margin: 32px auto; padding: 0 18px 48px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; box-shadow: 0 4px 16px rgba(15,23,42,.04); }
+        h1 { margin: 0 0 6px; font-size: 1.7rem; color: #0f172a; }
+        .sub { color: #64748b; font-size: 0.92rem; margin-bottom: 24px; }
+        section { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid #f1f5f9; }
+        section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        h2 { margin: 0 0 8px; font-size: 1.1rem; color: #4f46e5; }
+        p { margin: 0; line-height: 1.85; color: #334155; font-size: 0.96rem; }
+        footer { text-align: center; padding: 20px; color: #64748b; font-size: 0.85rem; }
+        footer a { color: #4f46e5; margin: 0 8px; text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="inner">
+        <strong>⚖️ منصة وزيرك (Waziruk)</strong>
+        <div>
+            <a href="/">الرئيسية</a> ·
+            <a href="/demo">تجربة النظام</a> ·
+            <a href="/en">English</a>
+        </div>
+    </div>
+</header>
+<main>
+    <div class="card">
+        <h1>{{ page.icon }} {{ page.title }}</h1>
+        <div class="sub">{{ page.title_en }} • آخر تحديث: 2026</div>
+        {% for heading, body in page.sections %}
+        <section>
+            <h2>{{ heading }}</h2>
+            <p>{{ body }}</p>
+        </section>
+        {% endfor %}
+    </div>
+</main>
+<footer>
+    <a href="/about">عن المؤسس</a>
+    <a href="/privacy">الخصوصية</a>
+    <a href="/terms">الشروط</a>
+    <a href="/data-deletion">حذف البيانات</a>
+    <a href="/refund-policy">الاسترداد</a>
+    <a href="/support">الدعم الفني</a>
+</footer>
+</body>
+</html>

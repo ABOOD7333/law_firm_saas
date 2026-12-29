@@ -672,6 +672,8 @@
             </ul>
 
             <div class="nav-actions">
+                <a href="/en" class="btn btn-outline-gold" style="padding: 8px 12px; font-size: 0.85rem;">English</a>
+                <a href="/demo" class="btn btn-outline-gold" style="padding: 8px 14px; font-size: 0.85rem;">تجربة النظام</a>
                 <a href="/login" class="btn btn-outline-gold">تسجيل الدخول</a>
                 <a href="/login?register=1" class="btn btn-gold">إنشاء حساب جديد</a>
             </div>
@@ -705,8 +707,9 @@
                     نظّم قضايا مكتبك، جلسات المحاكم، ملفات الموكلين، الأتعاب وحسابات الأمانات، والمهام اليومية عبر نظام سحابي موثوق مع تطبيق هاتف مخصص يرافقك داخل المحكمة وخارجها.
                 </p>
                 <div class="hero-cta">
-                    <a href="/login?register=1" class="btn btn-gold">ابدأ تجربة مكتبك الآن</a>
-                    <a href="/login" class="btn btn-outline-gold">الدخول لحسابك السحابي</a>
+                    <a href="/demo" class="btn btn-gold">جرّب النظام بدون تسجيل</a>
+                    <a href="/login?register=1" class="btn btn-outline-gold">إنشاء حساب مكتبك</a>
+                    <a href="/en" class="btn btn-outline-gold">English Overview</a>
                 </div>
                 <div class="hero-stats">
                     <div class="stat-item">
@@ -714,8 +717,8 @@
                         <span>إدارة قانونية ومالية متكاملة</span>
                     </div>
                     <div class="stat-item">
-                        <strong>أمان 100%</strong>
-                        <span>تشفير كامل ومصادقة ثنائية 2FA</span>
+                        <strong>حماية متعددة الطبقات</strong>
+                        <span>تشفير البيانات (AES-256-GCM) • 2FA • RBAC</span>
                     </div>
                     <div class="stat-item">
                         <strong>ويب + أندرويد</strong>
@@ -838,7 +841,7 @@
                         <li>تطبيق الهاتف الذكي المتزامن</li>
                         <li>دعم فني عبر التذاكر والبريد</li>
                     </ul>
-                    <a href="/login?register=1" class="btn btn-outline-gold" style="color:#0f172a; border-color:#cbd5e1;">اختيار باقة المستقل</a>
+                    <a href="/login?register=1&plan=solo" class="btn btn-outline-gold" style="color:#0f172a; border-color:#cbd5e1;">اختيار باقة المستقل</a>
                 </div>
 
                 <div class="price-card featured">
@@ -854,7 +857,7 @@
                         <li>سجل الساعات والأتعاب (Timesheet)</li>
                         <li>إدارة المسائل والاستشارات القانونية</li>
                     </ul>
-                    <a href="/login?register=1" class="btn btn-indigo">اشترك في الباقة الاحترافية</a>
+                    <a href="/login?register=1&plan=pro" class="btn btn-indigo">اشترك في الباقة الاحترافية</a>
                 </div>
 
                 <div class="price-card">
@@ -870,7 +873,7 @@
                         <li>تخصيص الهوية والشعار على التقارير</li>
                         <li>أولوية قصوى ودعم فني مخصص</li>
                     </ul>
-                    <a href="/login?register=1" class="btn btn-gold">ابدأ باقة الشركات</a>
+                    <a href="/login?register=1&plan=enterprise" class="btn btn-gold">ابدأ باقة الشركات</a>
                 </div>
 
                 <div class="price-card" style="border: 2px solid #059669;">
@@ -888,7 +891,7 @@
                     </ul>
                     <div style="display:flex;flex-direction:column;gap:8px;">
                         <a href="/api/solo/v1/download" class="btn btn-indigo" style="background:#059669;">تحميل تطبيق المحامي المستقل (APK)</a>
-                        <a href="/login?register=1" class="btn btn-outline-gold" style="color:#0f172a; border-color:#cbd5e1;">طلب الاشتراك الشهري</a>
+                        <a href="/login?register=1&plan=waziruk_solo" class="btn btn-outline-gold" style="color:#0f172a; border-color:#cbd5e1;">طلب الاشتراك الشهري</a>
                     </div>
                 </div>
             </div>
@@ -944,10 +947,16 @@
             </div>
             <div class="footer-links">
                 <a href="/">الرئيسية</a>
-                <a href="#features">المميزات</a>
+                <a href="/demo">تجربة النظام</a>
+                <a href="/en">English</a>
                 <a href="#pricing">الباقات</a>
+                <a href="/about">عن المؤسس</a>
+                <a href="/privacy">سياسة الخصوصية</a>
+                <a href="/terms">شروط الاستخدام</a>
+                <a href="/data-deletion">حذف البيانات</a>
+                <a href="/refund-policy">الاسترداد</a>
+                <a href="/support">الدعم الفني</a>
                 <a href="/login">تسجيل الدخول</a>
-                <a href="/login?register=1">إنشاء حساب</a>
             </div>
         </div>
     </footer>

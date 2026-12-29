@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تجربة النظام (بيانات تجريبية) | منصة وزيرك</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; }
+        .banner { background: linear-gradient(90deg,#1e1b4b,#312e81); color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .banner a { color: #0f172a; background: #fbbf24; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-weight: 800; font-size: 0.85rem; }
+        .wrap { max-width: 1120px; margin: 22px auto; padding: 0 16px 40px; }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .kpi { background: #fff; border-radius: 14px; padding: 16px; border: 1px solid #e2e8f0; }
+        .kpi .label { color: #64748b; font-size: 0.84rem; }
+        .kpi .val { font-size: 1.7rem; font-weight: 800; color: #4f46e5; margin-top: 4px; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .tab { background: #fff; border: 1px solid #cbd5e1; color: #334155; padding: 8px 16px; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 700; }
+        .tab.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+        .panel { display: none; background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #e2e8f0; }
+        .panel.active { display: block; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 12px; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; text-align: right; }
+        th { color: #64748b; font-weight: 700; }
+        .badge { padding: 3px 10px; border-radius: 99px; font-size: 0.78rem; font-weight: 700; }
+        .b-open { background: #dbeafe; color: #1d4ed8; }
+        .b-new { background: #fef3c7; color: #b45309; }
+        .b-done { background: #dcfce7; color: #15803d; }
+        .form-inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        input, select { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; width: 100%; box-sizing: border-box; }
+        .btn { background: #4f46e5; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-family: inherit; font-weight: 700; cursor: pointer; }
+        .note { font-size: 0.84rem; color: #64748b; background: #f8fafc; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; border: 1px dashed #cbd5e1; }
+    </style>
+</head>
+<body>
+<div class="banner">
+    <div><strong>⚖️ وضع المعاينة التفاعلية — بيانات تجريبية وهمية بالكامل</strong> <span style="opacity:.85;font-size:.86rem;">(لا يتم حفظ أي بيانات على السيرفر)</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/en" style="background:rgba(255,255,255,.15);color:#fff;">English</a>
+        <a href="/login?register=1">إنشاء حساب حقيقي</a>
+    </div>
+</div>
+<div class="wrap">
+    <div class="kpis">
+        <div class="kpi"><div class="label">القضايا النشطة</div><div class="val" id="kpi-cases">3</div></div>
+        <div class="kpi"><div class="label">الجلسات القادمة</div><div class="val" id="kpi-hearings">2</div></div>
+        <div class="kpi"><div class="label">المدفوعات المسجّلة</div><div class="val" id="kpi-payments">$4,500</div></div>
+        <div class="kpi"><div class="label">الموكلون التجريبيون</div><div class="val">5</div></div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" onclick="showTab('cases', this)">1. إنشاء قضية</button>
+        <button class="tab" onclick="showTab('hearings', this)">2. إضافة جلسة</button>
+        <button class="tab" onclick="showTab('payments', this)">3. تسجيل دفعة مالية</button>
+    </div>
+
+    <div class="panel active" id="panel-cases">
+        <div class="note">جرّب إضافة قضية تجريبية لترى كيف يعمل السجل وتحديث الإحصائيات فوراً داخل المتصفح.</div>
+        <div class="form-inline">
+            <input id="c-num" placeholder="رقم القضية (مثال: 1448/12)">
+            <input id="c-title" placeholder="عنوان القضية">
+            <select id="c-type">
+                <option value="تجارية">تجارية</option>
+                <option value="مدنية">مدنية</option>
+                <option value="عمالية">عمالية</option>
+            </select>
+            <button class="btn" onclick="addCase()">+ إضافة قضية</button>
+        </div>
+        <div style="overflow-x:auto;">
+        <table>
+            <thead><tr><th>رقم القضية</th><th>العنوان</th><th>النوع</th><th>الحالة</th></tr></thead>
+            <tbody id="cases-body">
+                <tr><td>1448/1</td><td>مطالبة مالية - شركة النور</td><td>تجارية</td><td><span class="badge b-open">مفتوحة</span></td></tr>
+                <tr><td>1448/2</td><td>نزاع إيجار عقاري</td><td>مدنية</td><td><span class="badge b-new">جديدة</span></td></tr>
+                <tr><td>1448/3</td><td>تعويض عمالي - عقد عمل</td><td>عمالية</td><td><span class="badge b-open">مفتوحة</span></td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <div class="panel" id="panel-hearings">
+        <div class="note">يظهر هنا ربط الجلسات الأصلية ومواعيد الجلسات القادمة مباشرةً في التقويم.</div>
+        <div class="form-inline">
+            <input id="h-title" placeholder="عنوان الجلسة">
+            <input id="h-date" type="date" value="2027-01-05">
+            <input id="h-court" placeholder="المحكمة">
+            <button class="btn" onclick="addHearing()">+ إضافة جلسة</button>
+        </div>
+        <div style="overflow-x:auto;">
+        <table>
+            <thead><tr><th>الجلسة</th><th>التاريخ</th><th>المحكمة</th><th>الحالة</th></tr></thead>
+            <tbody id="hearings-body">
+                <tr><td>جلسة مرافعة - 1448/1</td><td>2027-01-05</td><td>المحكمة التجارية</td><td><span class="badge b-new">قادمة</span></td></tr>
+                <tr><td>جلسة رد جوابي - 1448/3</td><td>2027-01-12</td><td>المحكمة العمالية</td><td><span class="badge b-new">قادمة</span></td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <div class="panel" id="panel-payments">
+        <div class="note">سجّل دفعة مالية تجريبية وشاهد تحديث الإجمالي فوراً.</div>
+        <div class="form-inline">
+            <input id="p-title" placeholder="البيان (مثال: دفعة أتعاب)">
+            <input id="p-amount" type="number" placeholder="المبلغ بالدولار">
+            <button class="btn" onclick="addPayment()">+ تسجيل دفعة</button>
+        </div>
+        <div style="overflow-x:auto;">
+        <table>
+            <thead><tr><th>البيان</th><th>المبلغ</th><th>الحالة</th></tr></thead>
+            <tbody id="payments-body">
+                <tr><td>دفعة مقدمة - قضية 1448/1</td><td>$3,000</td><td><span class="badge b-done">مدفوعة</span></td></tr>
+                <tr><td>دفعة أتعاب - قضية 1448/3</td><td>$1,500</td><td><span class="badge b-done">مدفوعة</span></td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+<script>
+let caseCount = 3, hearingCount = 2, paymentTotal = 4500;
+function showTab(name, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+}
+function addCase() {
+    const num = document.getElementById('c-num').value.trim() || ('1448/' + (caseCount + 1));
+    const title = document.getElementById('c-title').value.trim() || 'قضية تجريبية جديدة';
+    const type = document.getElementById('c-type').value;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(num)}</td><td>${escapeHtml(title)}</td><td>${escapeHtml(type)}</td><td><span class="badge b-open">مفتوحة</span></td>`;
+    document.getElementById('cases-body').prepend(tr);
+    caseCount++; document.getElementById('kpi-cases').textContent = caseCount;
+    document.getElementById('c-num').value = ''; document.getElementById('c-title').value = '';
+}
+function addHearing() {
+    const title = document.getElementById('h-title').value.trim() || 'جلسة متابعة تجريبية';
+    const date = document.getElementById('h-date').value || '2027-01-20';
+    const court = document.getElementById('h-court').value.trim() || 'المحكمة الابتدائية';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(title)}</td><td>${escapeHtml(date)}</td><td>${escapeHtml(court)}</td><td><span class="badge b-new">قادمة</span></td>`;
+    document.getElementById('hearings-body').prepend(tr);
+    hearingCount++; document.getElementById('kpi-hearings').textContent = hearingCount;
+    document.getElementById('h-title').value = '';
+}
+function addPayment() {
+    const title = document.getElementById('p-title').value.trim() || 'دفعة أتعاب تجريبية';
+    const amt = parseFloat(document.getElementById('p-amount').value) || 500;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(title)}</td><td>$${amt.toLocaleString()}</td><td><span class="badge b-done">مدفوعة</span></td>`;
+    document.getElementById('payments-body').prepend(tr);
+    paymentTotal += amt; document.getElementById('kpi-payments').textContent = '$' + paymentTotal.toLocaleString();
+    document.getElementById('p-title').value = ''; document.getElementById('p-amount').value = '';
+}
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+</script>
+</body>
+</html>

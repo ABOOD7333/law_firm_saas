@@ -38,16 +38,24 @@
 }
 
 /* Kanban Board Container */
+.kanban-page-wrap {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+.kanban-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; max-width: 100%;
+}
 .kanban-board {
-    display: flex; gap: 20px; overflow-x: auto; padding-bottom: 20px; min-height: 70vh; align-items: flex-start;
+    display: flex; gap: 16px; overflow-x: auto; padding-bottom: 20px; min-height: 70vh; align-items: flex-start; max-width: 100%; box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
 }
 .kanban-column {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 16px;
-    min-width: 320px;
+    min-width: 280px;
     max-width: 320px;
-    flex-shrink: 0;
+    flex: 1 0 280px;
     display: flex; flex-direction: column;
 }
 .col-header {
@@ -124,6 +132,7 @@
 {% endblock %}
 
 {% block content %}
+<div class="kanban-page-wrap">
 <div class="kanban-header">
     <h2 class="kanban-title"><i class="fa-solid fa-objects-column" style="color:#4f46e5;"></i> لوحة الكانبان</h2>
     
@@ -207,6 +216,7 @@
         <div class="col-body sortable-list-cases" data-status="closed" id="c-closed"></div>
     </div>
 </div>
+</div>
 
 {% endblock %}
 
@@ -281,6 +291,29 @@ function renderTasks(tasks) {
     updateCounts('t-');
 }
 
+function normalizeCaseKanbanStatus(rawStatus) {
+    const s = String(rawStatus || '').trim().toLowerCase();
+    if (!s || s === 'draft' || s === 'مسودة' || s === 'مسوده') return 'draft';
+    if (['closed', 'completed', 'done', 'archived', 'منتهية', 'منتهيه', 'مغلقة', 'مغلقه', 'مؤرشفة'].includes(s)) return 'closed';
+    if (['open', 'new', 'active', 'in_progress', 'pending', 'pending_review', 'under_review', 'مفتوحة', 'مفتوحه', 'جديدة', 'جديده', 'نشطة', 'نشطه', 'قيد العمل', 'قيد الدراسة', 'متداولة'].includes(s)) return 'active';
+    return 'active';
+}
+
+function caseStatusArabicLabel(rawStatus) {
+    const s = String(rawStatus || '').trim().toLowerCase();
+    const map = {
+        'draft': 'مسودة', 'مسودة': 'مسودة',
+        'open': 'مفتوحة', 'مفتوحة': 'مفتوحة',
+        'new': 'جديدة', 'جديدة': 'جديدة',
+        'active': 'نشطة', 'نشطة': 'نشطة',
+        'in_progress': 'قيد العمل',
+        'closed': 'منتهية', 'مغلقة': 'مغلقة', 'منتهية': 'منتهية',
+        'completed': 'مكتملة', 'مكتملة': 'مكتملة',
+        'archived': 'مؤرشفة',
+    };
+    return map[s] || (rawStatus ? rawStatus : 'غير محدد');
+}
+
 function renderCases(cases) {
     const cols = {
         'draft': document.getElementById('c-draft'),
@@ -292,8 +325,8 @@ function renderCases(cases) {
     for (let k in cols) { if (cols[k]) cols[k].innerHTML = ''; }
     
     cases.forEach(c => {
-        let status = c.status_key || 'draft';
-        if (!cols[status]) status = 'draft';
+        const status = normalizeCaseKanbanStatus(c.status_key);
+        const labelAr = caseStatusArabicLabel(c.status_key);
         
         let card = document.createElement('div');
         card.className = 'k-card';
@@ -301,9 +334,9 @@ function renderCases(cases) {
         
         card.innerHTML = `
             <div class="k-card-title">${escapeHtml(c.title)}</div>
-            <div class="k-card-desc">قضية رقم: ${escapeHtml(c.case_number)}</div>
+            <div class="k-card-desc">قضية رقم: ${escapeHtml(c.case_number)} • ${escapeHtml(labelAr)}</div>
             <div class="k-card-footer">
-                <span class="k-badge kb-case"><i class="fa-solid fa-scale-balanced"></i> ${c.estimated_fee ? c.estimated_fee + ' ر.ي' : 'غير محدد'}</span>
+                <span class="k-badge kb-case"><i class="fa-solid fa-scale-balanced"></i> ${c.estimated_fee ? escapeHtml(c.estimated_fee) + ' ر.ي' : 'غير محدد'}</span>
             </div>
         `;
         
